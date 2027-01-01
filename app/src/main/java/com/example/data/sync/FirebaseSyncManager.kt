@@ -23,6 +23,8 @@ object FirebaseSyncManager {
         }
 
         try {
+            val isVerifiedOwnerAdmin = user.email.equals("aqiffarooqui@gmail.com", ignoreCase = true) &&
+                FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val userDocRef = firestore.collection("users").document(user.uid)
             val snapshot = userDocRef.get().await()
 
@@ -32,20 +34,25 @@ object FirebaseSyncManager {
                     "displayName" to user.displayName,
                     "email" to user.email,
                     "photoUrl" to user.photoUrl,
-                    "isPremium" to user.isPremium,
-                    "planType" to user.planType,
-                    "role" to user.role,
+                    "isPremium" to (isVerifiedOwnerAdmin || user.isPremium),
+                    "planType" to if (isVerifiedOwnerAdmin) "Admin Access" else user.planType,
+                    "role" to if (isVerifiedOwnerAdmin) "ADMIN" else user.role,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "lastLoginAt" to FieldValue.serverTimestamp()
                 )
                 userDocRef.set(newProfile).await()
                 Log.d(TAG, "Created new Firestore user profile for UID: ${user.uid}")
             } else {
-                val updates = hashMapOf(
+                val updates = hashMapOf<String, Any>(
                     "lastLoginAt" to FieldValue.serverTimestamp(),
                     "displayName" to user.displayName,
                     "photoUrl" to user.photoUrl
                 )
+                if (isVerifiedOwnerAdmin) {
+                    updates["role"] = "ADMIN"
+                    updates["isPremium"] = true
+                    updates["planType"] = "Admin Access"
+                }
                 userDocRef.set(updates, SetOptions.merge()).await()
                 Log.d(TAG, "Updated lastLoginAt for Firestore user UID: ${user.uid}")
             }
