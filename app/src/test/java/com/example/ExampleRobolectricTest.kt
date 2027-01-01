@@ -261,7 +261,7 @@ class ExampleRobolectricTest {
             method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
             nowMillis = beforeIsha.isha.timeMillis + 1L
         )
-        assertEquals("Fajr", afterIsha.nextPrayer.name)
+        assertTrue("Expected Fajr after Isha but got '${afterIsha.nextPrayer.name}'", afterIsha.nextPrayer.name == "Fajr")
         assertTrue("Tomorrow's Fajr must be after today's Isha", afterIsha.nextPrayer.timeMillis > beforeIsha.isha.timeMillis)
         val tomorrowNoon = (date.clone() as Calendar).apply {
             add(Calendar.DAY_OF_MONTH, 1)
