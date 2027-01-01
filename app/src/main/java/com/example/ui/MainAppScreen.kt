@@ -22,6 +22,8 @@ import com.example.ui.components.AuthDialog
 import com.example.ui.components.PaywallModal
 import com.example.ui.screens.*
 import com.example.ui.viewmodel.MuslimViewModel
+import com.example.data.feature.FeatureControlManager
+import com.example.data.feature.FeatureStatus
 import com.example.data.subscription.PlayBillingManager
 
 sealed class Screen(val route: String, val label: String, val selectedIcon: ImageVector, val unselectedIcon: ImageVector) {
@@ -58,6 +60,7 @@ fun MainAppScreen(
     val tasbihHistory by viewModel.tasbihHistory.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val allUsers by viewModel.allUsers.collectAsStateWithLifecycle()
+    val appFeatures by FeatureControlManager.features.collectAsStateWithLifecycle()
     val activeAnnouncement by com.example.data.announcement.AnnouncementManager.activeAnnouncement.collectAsStateWithLifecycle()
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
@@ -338,7 +341,9 @@ fun MainAppScreen(
                     },
                     onSearchChange = { viewModel.setAdminUserSearch(it) },
                     onFilterPlanChange = { viewModel.setAdminFilterPlan(it) },
-                    onManageAnnouncements = { currentScreen = Screen.AdminAnnouncements }
+                    onManageAnnouncements = { currentScreen = Screen.AdminAnnouncements },
+                    appFeatures = appFeatures,
+                    onFeatureStatusChange = { id, status -> viewModel.updateFeatureStatus(id, status) }
                 )
                 Screen.AdminAnnouncements -> AdminAnnouncementsScreen(uiState = uiState)
                 Screen.Settings -> SettingsScreen(
