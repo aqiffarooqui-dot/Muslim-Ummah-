@@ -211,7 +211,7 @@ object PrayerCalculator {
             val tomorrowCalendar = (calendar.clone() as Calendar).apply {
                 add(Calendar.DAY_OF_MONTH, 1)
             }
-            val tomorrowOffset = timezoneOffsetAtLocalNoon(tomorrowCalendar)
+            val tomorrowOffset = timezoneOffsetAtLocalNoon(tomorrowCalendar, timezoneOffsetHours)
             val tomorrowNoonMillis = (tomorrowCalendar.clone() as Calendar).apply {
                 set(Calendar.HOUR_OF_DAY, 12)
                 set(Calendar.MINUTE, 0)
@@ -235,7 +235,7 @@ object PrayerCalculator {
                 val yesterdayCalendar = (calendar.clone() as Calendar).apply {
                     add(Calendar.DAY_OF_MONTH, -1)
                 }
-                val yesterdayOffset = timezoneOffsetAtLocalNoon(yesterdayCalendar)
+                val yesterdayOffset = timezoneOffsetAtLocalNoon(yesterdayCalendar, timezoneOffsetHours)
                 val yesterdayNoonMillis = (yesterdayCalendar.clone() as Calendar).apply {
                     set(Calendar.HOUR_OF_DAY, 12)
                     set(Calendar.MINUTE, 0)
@@ -291,7 +291,12 @@ object PrayerCalculator {
         return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5
     }
 
-    private fun timezoneOffsetAtLocalNoon(calendar: Calendar): Double {
+    private fun timezoneOffsetAtLocalNoon(calendar: Calendar, fallbackOffsetHours: Double): Double {
+        // Some callers provide a UTC calendar plus a separate city offset.
+        // Preserve that offset instead of silently replacing it with UTC.
+        if (calendar.timeZone.id == "UTC" || calendar.timeZone.id == "GMT") {
+            return fallbackOffsetHours
+        }
         val noon = (calendar.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 12)
             set(Calendar.MINUTE, 0)
