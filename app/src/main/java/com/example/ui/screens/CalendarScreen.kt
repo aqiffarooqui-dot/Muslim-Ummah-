@@ -132,7 +132,7 @@ fun CalendarScreen(
                 text = "Hijri dates are calculated estimates. Local moon-sighting announcements may differ by one day.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp, horizontal = 4.dp)
+                modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp)
             )
 
             Spacer(modifier = Modifier.height(20.dp))
