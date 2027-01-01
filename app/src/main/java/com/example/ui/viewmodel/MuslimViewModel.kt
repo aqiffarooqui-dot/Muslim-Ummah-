@@ -495,7 +495,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             SubscriptionManager.updateEntitlementForUser("", false, "Free", null)
             showStatus(
                 if (tokenCleanupSucceeded) "Signed out successfully."
-                else "Signed out, but this device's push registration could not be removed. Reconnect and sign in again to refresh it."
+                else "Signed out, but push-token cleanup failed. Reconnect, sign in to this account, then sign out again to retry cleanup."
             )
         }
     }
