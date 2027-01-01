@@ -78,7 +78,7 @@ jobs:
       - name: Check for Release Signing Secrets
         id: check_release
         run: |
-          if [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_ALIAS }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
             echo "has_release_secrets=true" >> $GITHUB_OUTPUT
           else
             echo "has_release_secrets=false" >> $GITHUB_OUTPUT
