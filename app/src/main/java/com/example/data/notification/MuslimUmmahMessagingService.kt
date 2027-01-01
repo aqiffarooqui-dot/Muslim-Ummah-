@@ -154,8 +154,10 @@ object FcmTokenRegistrar {
         val storedToken = prefs.getString(KEY_TOKEN, null)
         val currentToken = runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull()
         val tokens = buildList {
-            if (storedUid == uid) storedToken?.takeIf { it.isNotBlank() }?.let(::add)
-            currentToken?.takeIf { it.isNotBlank() }?.let(::add)
+            if (storedUid == uid) {
+                storedToken?.takeIf { it.isNotBlank() }?.let { add(it) }
+            }
+            currentToken?.takeIf { it.isNotBlank() }?.let { add(it) }
         }.distinct()
 
         val firestore = FirebaseFirestore.getInstance()
