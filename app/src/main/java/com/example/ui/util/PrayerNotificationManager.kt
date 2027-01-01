@@ -299,7 +299,10 @@ object PrayerNotificationManager {
         duaEnabled: Boolean = false
     ) {
         createNotificationChannels(context)
-        scheduleDailyReminder(context, quranEnabled, 9, 0, 9001, "DAILY_QURAN")
+        // Quran is intentionally disabled until its content verification is complete.
+        // Always cancel any previously scheduled Quran reminder, even if an older
+        // preference or caller still passes true.
+        scheduleDailyReminder(context, false, 9, 0, 9001, "DAILY_QURAN")
         scheduleDailyReminder(context, hadithEnabled, 20, 0, 9002, "DAILY_HADITH")
         scheduleDailyReminder(context, duaEnabled, 12, 0, 9004, "DAILY_DUA")
     }
