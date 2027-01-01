@@ -242,7 +242,7 @@ class ExampleRobolectricTest {
     fun `high latitude Fajr and Isha use night portion when twilight angle is unavailable`() {
         val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear()
-            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+            set(2026, Calendar.JUNE, 21, 12, 0, 0)
         }
         val times = PrayerCalculator.calculateTimes(
             calendar = date,
