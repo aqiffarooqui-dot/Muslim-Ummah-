@@ -126,6 +126,32 @@ object GoogleAuthManager {
         return signInWithGoogleButtonFlow(context, activity, webClientId)
     }
 
+    /**
+     * Explicit Google button flow used as fallback when the standard credential picker
+     * cannot complete. Uses the same Web OAuth client ID and Firebase token exchange.
+     */
+    private suspend fun signInWithGoogleButtonFlow(
+        context: Context,
+        activity: Activity,
+        webClientId: String
+    ): Result<AppUser> {
+        return try {
+            val credentialManager = CredentialManager.create(context)
+            val option = GetSignInWithGoogleOption.Builder(webClientId).build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(option)
+                .build()
+            val result = credentialManager.getCredential(activity, request)
+            handleCredentialResult(result.credential, context)
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "Explicit Google button flow failed (${e.javaClass.simpleName}): ${e.message}", e)
+            Result.failure(getFriendlyAuthErrorMessage(e))
+        } catch (e: Exception) {
+            Log.e(TAG, "Explicit Google button flow failed: ${e.message}", e)
+            Result.failure(getFriendlyAuthErrorMessage(e))
+        }
+    }
+
     private suspend fun unregisterPreviousAccountIfSwitching(context: Context, incomingEmail: String) {
         val existingUser = FirebaseAuth.getInstance().currentUser ?: return
         val existingEmail = existingUser.email?.trim().orEmpty()
