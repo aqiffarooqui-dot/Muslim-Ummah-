@@ -129,7 +129,7 @@ fun CalendarScreen(
             }
 
             Text(
-                text = "Hijri dates are calculated estimates. Local moon-sighting announcements may differ by one day.",
+                text = "Hijri dates are calculated estimates and may differ by one day with local moon-sighting. Some event observances and practices vary across communities; follow trusted local scholarly guidance.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp)
