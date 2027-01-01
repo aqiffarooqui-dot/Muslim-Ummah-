@@ -229,7 +229,7 @@ fun AdminScreen(
                 FilterChip(
                     selected = activeTab == "Pricing",
                     onClick = { activeTab = "Pricing" },
-                    label = { Text("Pricing (5 Plans)") },
+                    label = { Text("Plans (4)") },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.1f)
                 )
@@ -369,14 +369,14 @@ fun AdminScreen(
                             Icon(Icons.Default.Calculate, contentDescription = null, tint = EmeraldPrimary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Smart Pricing Calculator",
+                                text = "Reference Price Planner",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Set a base plan price. The calculator generates sensible proportional price suggestions for the other plans with progressive discounts.",
+                            text = "These are reference values only. The actual amount charged at checkout comes from Google Play Console; changing this panel does not change Play Store pricing.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -440,7 +440,7 @@ fun AdminScreen(
                     ) {
                         Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Publish to Cloud")
+                        Text("Publish reference values")
                     }
                 }
 
@@ -485,7 +485,7 @@ fun AdminScreen(
                                 }
                             }
                             Text(
-                                text = "Duration: ${plan.durationDays} days • ${plan.periodDescription}",
+                                text = "Duration: ${plan.durationDays} days • Reference: ${plan.formattedPrice}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -502,7 +502,7 @@ fun AdminScreen(
                                         if (p.id == plan.id) p.copy(priceInr = newPrice) else p
                                     }
                                 },
-                                prefix = { Text("₹") },
+                                prefix = { Text("Ref ₹") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.width(110.dp)
