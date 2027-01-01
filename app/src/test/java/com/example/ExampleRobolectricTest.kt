@@ -263,7 +263,7 @@ class ExampleRobolectricTest {
         )
         val hoursUntilTomorrowFajr =
             (afterIsha.nextPrayer.timeMillis - beforeIsha.fajr.timeMillis) / 3_600_000.0
-        assertTrue("The next solar Fajr should be about one day later across DST", hoursUntilTomorrowFajr in 23.5..24.5)
+        assertTrue("The next solar Fajr should be about one day later across DST; got $hoursUntilTomorrowFajr hours", hoursUntilTomorrowFajr in 23.5..24.5)
     }
 
     @Test
