@@ -888,11 +888,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     fun setDailyReminderPreferences(quranEnabled: Boolean, hadithEnabled: Boolean, duaEnabled: Boolean) {
         val app = getApplication<Application>()
         app.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE).edit()
-            .putBoolean("daily_quran_reminder_enabled", quranEnabled)
+            .putBoolean("daily_quran_reminder_enabled", false)
             .putBoolean("daily_hadith_reminder_enabled", hadithEnabled)
             .putBoolean("daily_dua_reminder_enabled", duaEnabled)
             .apply()
-        com.example.ui.util.PrayerNotificationManager.scheduleDailyReminders(app, quranEnabled, hadithEnabled, duaEnabled)
+        com.example.ui.util.PrayerNotificationManager.scheduleDailyReminders(app, false, hadithEnabled, duaEnabled)
         lastAlarmScheduleFingerprint = null
     }
 
