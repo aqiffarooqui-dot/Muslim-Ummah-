@@ -172,6 +172,11 @@ function verifyPurchase_(input) {
   }
 
   const purchase = JSON.parse(response.getContentText());
+  const externalAccountId = purchase.externalAccountIdentifiers &&
+    purchase.externalAccountIdentifiers.obfuscatedExternalAccountId;
+  if (externalAccountId !== sha256Hex_(user.uid)) {
+    throw new Error("This Google Play purchase is not linked to the signed-in Muslim Ummah account.");
+  }
   const lineItems = purchase.lineItems || [];
   const lineItem = lineItems.find(function(item) { return item.productId === productId; });
   const state = String(purchase.subscriptionState || "");
@@ -225,6 +230,17 @@ function verifyPurchase_(input) {
     expiryTimeMillis: expiryMillis,
     subscriptionState: state
   };
+}
+
+function sha256Hex_(value) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    value,
+    Utilities.Charset.UTF_8
+  );
+  return bytes.map(function(byte) {
+    return ("0" + (byte & 0xff).toString(16)).slice(-2);
+  }).join("");
 }
 
 function findPurchaseTokenOwner_(accessToken, purchaseToken) {
