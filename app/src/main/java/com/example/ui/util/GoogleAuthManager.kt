@@ -95,44 +95,37 @@ object GoogleAuthManager {
         context: Context,
         activity: Activity
     ): Result<AppUser> {
-        // Restore the direct Google button flow used by the earlier working build.
-        // Do not run the generic ID credential picker first: its cancellation was
-        // being surfaced as a user cancellation before the explicit button flow ran.
         val webClientId = getWebClientId(context)
+        val credentialManager = CredentialManager.create(context)
+
+        // Primary path: request a Google ID token through the standard credential picker.
+        // Keep the explicit Google button option as a fallback, as in the earlier flow.
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+
+        val primaryRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+        try {
+            val result = credentialManager.getCredential(activity, primaryRequest)
+            return handleCredentialResult(result.credential, context)
+        } catch (e: GetCredentialCancellationException) {
+            Log.w(TAG, "Standard Google credential flow was dismissed; trying explicit Google button flow.", e)
+        } catch (e: NoCredentialException) {
+            Log.i(TAG, "No standard Google ID credential available; trying explicit Google button flow.", e)
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "Standard Google credential flow failed (${e.javaClass.simpleName}); trying explicit Google button flow.", e)
+        } catch (e: Exception) {
+            Log.e(TAG, "Standard Google credential flow failed (${e.javaClass.simpleName}); trying explicit Google button flow.", e)
+        }
+
         return signInWithGoogleButtonFlow(context, activity, webClientId)
     }
 
-    /**
-     * Explicit Google button flow used by the app's "Sign in with Google" button.
-     * Credential Manager launches Google's official account selection/verification UI.
-     */
-    private suspend fun signInWithGoogleButtonFlow(
-        context: Context,
-        activity: Activity,
-        webClientId: String
-    ): Result<AppUser> {
-        return try {
-            val credentialManager = CredentialManager.create(context)
-            val googleButtonOption = GetSignInWithGoogleOption.Builder(webClientId)
-                .build()
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleButtonOption)
-                .build()
-
-            val result = credentialManager.getCredential(activity, request)
-            handleCredentialResult(result.credential, context)
-        } catch (e: GetCredentialCancellationException) {
-            Result.failure(Exception("Google Sign-In cancelled by user."))
-        } catch (e: NoCredentialException) {
-            Result.failure(Exception("No Google account is available. Please add a Google account to this device and try again."))
-        } catch (e: GetCredentialException) {
-            Log.w(TAG, "Google Credential Manager error: ${e.message}", e)
-            Result.failure(getFriendlyAuthErrorMessage(e))
-        } catch (e: Exception) {
-            Log.e(TAG, "Explicit Google Sign-In failed: ${e.message}", e)
-            Result.failure(getFriendlyAuthErrorMessage(e))
-        }
-    }
     private suspend fun unregisterPreviousAccountIfSwitching(context: Context, incomingEmail: String) {
         val existingUser = FirebaseAuth.getInstance().currentUser ?: return
         val existingEmail = existingUser.email?.trim().orEmpty()
