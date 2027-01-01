@@ -486,6 +486,14 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }.isSuccess
             val signOutResult = GoogleAuthManager.signOut(context)
             if (signOutResult.isFailure) {
+                // Token cleanup ran before sign-out. If Firebase kept the session
+                // alive, restore this device's registration so notifications continue.
+                if (uid.isNotBlank()) {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                        .addOnSuccessListener { token ->
+                            FcmTokenRegistrar.register(context, uid, token)
+                        }
+                }
                 showStatus("Sign out failed: ${signOutResult.exceptionOrNull()?.localizedMessage ?: "Please try again."}")
                 return@launch
             }
