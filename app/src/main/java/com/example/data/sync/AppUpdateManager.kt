@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import com.example.BuildConfig
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
@@ -28,12 +31,62 @@ object AppUpdateManager {
 
     private val firestore by lazy { FirebaseFirestore.getInstance() }
     private val scope = CoroutineScope(Dispatchers.IO)
+    private val httpClient by lazy { OkHttpClient() }
 
     private val _updateState = MutableStateFlow(AppUpdateInfo(currentVersion = currentVersion))
     val updateState: StateFlow<AppUpdateInfo> = _updateState.asStateFlow()
 
     init {
         listenForRemoteUpdates()
+        fetchPublishedUpdateConfig()
+    }
+
+    /**
+     * Public OTA metadata is published alongside signed APK releases by the
+     * release workflow in muslim-ummah-main. Firestore remains supported as a
+     * secondary/admin override, while this endpoint keeps releases working
+     * without requiring a Firebase service-account secret.
+     */
+    private fun fetchPublishedUpdateConfig() {
+        scope.launch {
+            try {
+                val request = Request.Builder()
+                    .url("https://raw.githubusercontent.com/aqiffarooqui-dot/muslim-ummah-main/main/update.json")
+                    .header("Cache-Control", "no-cache")
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        Log.w(TAG, "OTA metadata request failed: HTTP ${response.code}")
+                        return@launch
+                    }
+                    val body = response.body?.string()
+                    if (body.isNullOrBlank()) return@launch
+                    val config = JSONObject(body)
+                    val latest = config.optString("latestVersion", currentVersion)
+                    val url = config.optString("downloadUrl").takeIf { it.isNotBlank() }
+                    val mandatory = config.optBoolean("isMandatory", false)
+                    val notesJson = config.optJSONArray("whatsNew")
+                    val notes = buildList {
+                        if (notesJson != null) {
+                            for (index in 0 until notesJson.length()) {
+                                notesJson.optString(index).takeIf { it.isNotBlank() }?.let { add(it) }
+                            }
+                        }
+                    }
+                    val newer = isVersionNewer(currentVersion, latest) && !url.isNullOrBlank()
+                    _updateState.value = AppUpdateInfo(
+                        currentVersion = currentVersion,
+                        latestVersion = latest,
+                        whatsNew = notes,
+                        downloadUrl = url,
+                        isMandatory = mandatory,
+                        hasUpdate = newer
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not fetch published OTA metadata: ${e.message}")
+            }
+        }
     }
 
     private fun listenForRemoteUpdates() {
