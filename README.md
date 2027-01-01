@@ -7,7 +7,7 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 ## Features
 
 - **Prayer Times & Countdown**: Astronomical calculation (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) with live second-by-second countdown. Supports Muslim World League, ISNA, Umm Al-Qura, Egyptian, and Karachi calculation methods with Shafi/Hanafi Asr juristic options.
-- **Qibla Compass**: Great-circle trigonometry direction to Kaaba in Makkah with real-time sensor rotation and haptic alignment feedback.
+- **Qibla Compass**: Great-circle true-north bearing to Kaaba in Makkah with real-time sensor rotation, local geomagnetic declination correction, manual calibration offset, and haptic alignment feedback.
 - **Quran**: The Quran tab remains in navigation but currently displays **Coming Soon**. Quran reading, verse excerpts, and recitation controls are intentionally disabled until a complete, source-verified 6,236-ayah corpus and translations are ready.
 - **Digital Tasbih**: Tactile circular tap counter with vibration haptics, presets (*SubhanAllah*, *Alhamdulillah*, *Allahu Akbar*, etc.), lap tracking, and persistent Room log history.
 - **Hisn al-Muslim (Duas & Azkar)**: Categorized daily supplications with Arabic, transliteration, English meaning, and references.
