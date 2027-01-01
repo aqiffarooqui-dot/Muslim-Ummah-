@@ -57,6 +57,11 @@ jobs:
           echo "Debug signing SHA-1:"
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -m1 "SHA1:"
 
+      - name: Validate Apps Script relay source
+        run: |
+          node --check < apps-script/Code.gs
+          node -e "JSON.parse(require('fs').readFileSync('apps-script/appsscript.json', 'utf8'))"
+
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest --continue
 
