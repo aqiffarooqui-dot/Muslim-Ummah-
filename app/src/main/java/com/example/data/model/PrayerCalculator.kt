@@ -144,7 +144,10 @@ object PrayerCalculator {
         }
 
         // Asr calculation based on Shadow Factor (1 for Shafi, 2 for Hanafi)
-        val asrAngle = -Math.toDegrees(atan(1.0 / (juristic.shadowFactor + tan(Math.toRadians(abs(latitude - declination))))))
+        // Asr shadow altitude is positive above the horizon. Passing a negative
+        // altitude here pushed Asr after sunset at many latitudes and broke the
+        // chronological order of daily prayers.
+        val asrAngle = Math.toDegrees(atan(1.0 / (juristic.shadowFactor + tan(Math.toRadians(abs(latitude - declination))))))
         val asrHourAngle = calculateHourAngle(asrAngle, latitude, declination)
         val asr = fixHour(solarNoon + asrHourAngle / 15.0)
 
