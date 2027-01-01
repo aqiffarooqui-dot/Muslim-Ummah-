@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed class BillingConnectionState {
     data object Disconnected : BillingConnectionState()
@@ -168,36 +169,50 @@ object PlayBillingManager : PurchasesUpdatedListener {
         googlePlayProductId: String,
         onResult: (Boolean, String?) -> Unit
     ) {
-        val client = billingClient
-        if (client == null || !client.isReady) {
-            onResult(false, "Google Play Billing is currently not connected or unavailable.")
-            return
-        }
-
-        val productInfo = _availableProducts.value[googlePlayProductId]
-        if (productInfo == null) {
-            val note = "Product '$googlePlayProductId' is not yet configured in Google Play Console. External setup in Play Console is required."
-            Log.w(TAG, note)
-            onResult(false, note)
-            return
-        }
-
-        val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
-            .setProductDetails(productInfo.productDetails)
-            .apply {
-                productInfo.offerToken?.let { setOfferToken(it) }
+        scope.launch {
+            val verificationConfigured = runCatching { PlayPurchaseVerifier.isConfigured() }.getOrDefault(false)
+            if (!verificationConfigured) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Secure purchase verification is not configured yet. Checkout is temporarily unavailable.")
+                }
+                return@launch
             }
-            .build()
 
-        val billingFlowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(listOf(productDetailsParams))
-            .build()
+            val client = billingClient
+            if (client == null || !client.isReady) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Google Play Billing is currently not connected or unavailable.")
+                }
+                return@launch
+            }
 
-        _isPurchasing.value = true
-        val billingResult = client.launchBillingFlow(activity, billingFlowParams)
-        if (billingResult.responseCode != BillingResponseCode.OK) {
-            _isPurchasing.value = false
-            onResult(false, "Unable to launch checkout: ${billingResult.debugMessage}")
+            val productInfo = _availableProducts.value[googlePlayProductId]
+            if (productInfo == null) {
+                val note = "Product '$googlePlayProductId' is not yet configured in Google Play Console. External setup in Play Console is required."
+                Log.w(TAG, note)
+                withContext(Dispatchers.Main) { onResult(false, note) }
+                return@launch
+            }
+
+            val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(productInfo.productDetails)
+                .apply {
+                    productInfo.offerToken?.let { setOfferToken(it) }
+                }
+                .build()
+
+            val billingFlowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(productDetailsParams))
+                .build()
+
+            withContext(Dispatchers.Main) {
+                _isPurchasing.value = true
+                val billingResult = client.launchBillingFlow(activity, billingFlowParams)
+                if (billingResult.responseCode != BillingResponseCode.OK) {
+                    _isPurchasing.value = false
+                    onResult(false, "Unable to launch checkout: ${billingResult.debugMessage}")
+                }
+            }
         }
     }
 
@@ -228,68 +243,54 @@ object PlayBillingManager : PurchasesUpdatedListener {
             return
         }
 
-        val client = billingClient ?: return
-        if (!purchase.isAcknowledged) {
-            val acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
-
-            client.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
-                if (billingResult.responseCode == BillingResponseCode.OK) {
-                    Log.i(TAG, "Purchase acknowledged successfully: ${purchase.orderId}")
-                    applyEntitlementFromPurchase(purchase)
-                } else {
-                    Log.e(TAG, "Failed to acknowledge purchase: ${billingResult.debugMessage}")
-                }
-            }
-        } else {
-            // Already acknowledged, ensure entitlement is in sync
-            applyEntitlementFromPurchase(purchase)
+        val productId = purchase.products.firstOrNull()
+        if (productId.isNullOrBlank()) {
+            _billingStatusMessage.value = "Google Play returned a purchase without a product ID."
+            return
         }
-    }
+        val client = billingClient ?: return
 
-    private fun applyEntitlementFromPurchase(purchase: Purchase) {
         scope.launch {
-            val purchasedProduct = purchase.products.firstOrNull() ?: return@launch
-            val plan = SubscriptionPricingManager.plansState.value.find {
-                it.googlePlayProductId == purchasedProduct
+            val verification = PlayPurchaseVerifier.verifyPurchase(purchase.purchaseToken, productId)
+            verification.onSuccess { verified ->
+                val userEmail = FirebaseAuth.getInstance().currentUser?.email
+                if (userEmail.isNullOrBlank()) {
+                    _billingStatusMessage.value = "Purchase verified, but the Muslim Ummah account is signed out."
+                    return@onSuccess
+                }
+
+                // The relay has already verified the purchase with Google Play and
+                // persisted the entitlement to Firestore. Only now update local UI.
+                SubscriptionManager.updateEntitlementForUser(
+                    email = userEmail,
+                    isPremium = true,
+                    planType = verified.planName,
+                    expiresAt = verified.expiryTimeMillis,
+                    source = EntitlementSource.GOOGLE_PLAY
+                )
+                _billingStatusMessage.value = "Purchase verified: ${verified.planName}."
+                Log.i(TAG, "Server-verified Play purchase: ${verified.planName}, expires at ${verified.expiryTimeMillis}")
+
+                if (!purchase.isAcknowledged) {
+                    val acknowledgeParams = AcknowledgePurchaseParams.newBuilder()
+                        .setPurchaseToken(purchase.purchaseToken)
+                        .build()
+                    withContext(Dispatchers.Main) {
+                        client.acknowledgePurchase(acknowledgeParams) { billingResult ->
+                            if (billingResult.responseCode == BillingResponseCode.OK) {
+                                Log.i(TAG, "Verified purchase acknowledged: ${purchase.orderId}")
+                            } else {
+                                Log.e(TAG, "Could not acknowledge verified purchase: ${billingResult.debugMessage}")
+                                _billingStatusMessage.value = "Purchase verified; Google Play acknowledgement will be retried."
+                            }
+                        }
+                    }
+                }
+            }.onFailure { error ->
+                Log.e(TAG, "Server-side Google Play purchase verification failed.", error)
+                _billingStatusMessage.value =
+                    "Purchase is not activated because secure verification failed: ${error.localizedMessage ?: "try again later"}"
             }
-
-            // Never fall back to an unrelated plan: an unknown Play product must
-            // not accidentally grant the wrong entitlement.
-            if (plan == null) {
-                Log.e(TAG, "Unknown Google Play product '${purchasedProduct}'; entitlement not granted.")
-                return@launch
-            }
-
-            // Use the Play purchase timestamp rather than "now". This prevents a
-            // restored purchase from receiving a fresh full-duration entitlement
-            // every time the app starts.
-            val purchaseTimeMillis = purchase.purchaseTime.takeIf { it > 0L }
-                ?: System.currentTimeMillis()
-            val expiryMillis = purchaseTimeMillis +
-                (plan.durationDays * 24L * 60L * 60L * 1000L)
-
-            if (expiryMillis <= System.currentTimeMillis()) {
-                Log.w(TAG, "Google Play purchase for '${plan.name}' is already expired; entitlement not granted.")
-                return@launch
-            }
-
-            val user = FirebaseAuth.getInstance().currentUser
-            val userEmail = user?.email
-            if (userEmail.isNullOrBlank()) {
-                Log.w(TAG, "No authenticated Firebase user; entitlement not granted.")
-                return@launch
-            }
-
-            SubscriptionManager.updateEntitlementForUser(
-                email = userEmail,
-                isPremium = true,
-                planType = plan.name,
-                expiresAt = expiryMillis,
-                source = EntitlementSource.GOOGLE_PLAY
-            )
-            Log.i(TAG, "Entitlement granted via Google Play purchase: ${plan.name}, expires at: $expiryMillis")
         }
     }
 
@@ -318,7 +319,7 @@ object PlayBillingManager : PurchasesUpdatedListener {
                 }
                 onComplete(
                     restoredCount,
-                    if (restoredCount > 0) "Successfully restored $restoredCount purchase(s)." else "No active Google Play subscriptions found."
+                    if (restoredCount > 0) "Found $restoredCount purchase(s); verifying entitlement with Google Play." else "No active Google Play subscriptions found."
                 )
             } else {
                 onComplete(0, "Could not check purchases: ${billingResult.debugMessage}")
