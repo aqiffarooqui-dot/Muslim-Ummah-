@@ -405,7 +405,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
         _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
         viewModelScope.launch {
-            val result = GoogleAuthManager.signInWithEmailAndPassword(cleanEmail, password)
+            val result = GoogleAuthManager.signInWithEmailAndPassword(getApplication(), cleanEmail, password)
             result.onSuccess { user ->
                 repository.saveUser(user)
                 checkAndUpdateUserStatus(user)
@@ -437,7 +437,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
         _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
         viewModelScope.launch {
-            val result = GoogleAuthManager.createUserWithEmailAndPassword(cleanEmail, password, displayName)
+            val result = GoogleAuthManager.createUserWithEmailAndPassword(getApplication(), cleanEmail, password, displayName)
             result.onSuccess { user ->
                 repository.saveUser(user)
                 checkAndUpdateUserStatus(user)
