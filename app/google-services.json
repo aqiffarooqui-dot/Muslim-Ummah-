@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "518938483883-5r7apl6efqjltits299c54577tnhlu8i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.muslimpro.mupv",
+            "certificate_hash": "5a1ec7e7a45765560d8fe97b9853ff265ab76ab0"
+          }
+        },
+        {
           "client_id": "518938483883-h2dvf3leim0upfn7aa34tcrbrig2vvor.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
