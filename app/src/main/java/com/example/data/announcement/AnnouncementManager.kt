@@ -23,7 +23,7 @@ enum class AnnouncementType {
 data class AppAnnouncement(
     val id: String = "announcement_default",
     val title: String = "Welcome to Muslim Ummah",
-    val message: String = "May Allah bless your spiritual journey. Explore the Holy Quran, authentic Hadiths, and accurate prayer times.",
+    val message: String = "May Allah bless your spiritual journey. Explore prayer times, authentic Hadiths, duas, and your daily worship journey.",
     val type: AnnouncementType = AnnouncementType.GENERAL,
     val isActive: Boolean = true,
     val showVersionInfo: Boolean = false,
