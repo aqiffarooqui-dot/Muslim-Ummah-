@@ -14,7 +14,7 @@ import com.example.data.model.QiblaCalculator
 import com.example.data.model.QuranRepository
 import com.example.data.model.QuranTranslationLanguage
 import com.example.data.subscription.SubscriptionManager
-import com.example.data.subscription.SubscriptionPricingManager
+import com.example.data.subscription.SubscriptionPricingMath
 import com.example.data.subscription.SubscriptionTier
 import org.junit.Assert.*
 import org.junit.Test
