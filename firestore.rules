@@ -11,13 +11,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // The only administrator is the verified owner Google/Firebase account.
+    // A client-editable Firestore role field must never grant admin privileges.
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email == 'aqiffarooqui@gmail.com' &&
-          request.auth.token.email_verified == true) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN')
-      );
+      return isSignedIn()
+        && request.auth.token.email == 'aqiffarooqui@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     // User profile documents
