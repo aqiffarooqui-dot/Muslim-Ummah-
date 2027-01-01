@@ -775,7 +775,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Muslim Ummah offers 4 subscription plans (7 Days: ₹49, 1 Month: ₹129, 3 Months: ₹299, 9 Months: ₹649) with ad-free Premium access, Quran reciters, advanced study tools, and cross-device cloud sync.",
+                            text = "Muslim Ummah offers 4 reference subscription plans with ad-free access, premium themes, advanced fasting and Qada tracking, and Tasbih tools. Quran reading and recitations are Coming Soon. Actual checkout prices are supplied by Google Play.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
