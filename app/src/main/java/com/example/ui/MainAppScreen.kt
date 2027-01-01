@@ -205,7 +205,8 @@ fun MainAppScreen(
                     onOpenPaywall = { viewModel.showPaywall("Muslim Ummah Premium") },
                     onOpenAuth = { showAuthDialog = true }
                 )
-                Screen.Quran -> QuranComingSoonScreen()\n                Screen.Hadith -> HadithScreen(
+                Screen.Quran -> QuranComingSoonScreen()
+                Screen.Hadith -> HadithScreen(
                     uiState = uiState,
                     onToggleBookmark = { type, ref, sec, title, sub ->
                         viewModel.toggleBookmark(type, ref, sec, title, sub)
