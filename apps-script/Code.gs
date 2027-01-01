@@ -32,9 +32,14 @@ function doPost(e) {
     const identity = verifyAdmin_(idToken);
     const accessToken = getServiceAccessToken_();
     const docs = listDeviceTokenDocuments_(accessToken, input.targetUid || "");
-    const messages = docs.map(function(doc) {
-      const token = doc.fields && doc.fields.token && doc.fields.token.stringValue;
-      return token ? {
+    const tokenDocs = docs.map(function(doc) {
+      return {
+        doc: doc,
+        token: doc.fields && doc.fields.token && doc.fields.token.stringValue
+      };
+    }).filter(function(item) { return !!item.token; });
+    const messages = tokenDocs.map(function(item) {
+      return {
         url: "https://fcm.googleapis.com/v1/projects/" + PROJECT_ID + "/messages:send",
         method: "post",
         contentType: "application/json",
@@ -42,7 +47,7 @@ function doPost(e) {
         muteHttpExceptions: true,
         payload: JSON.stringify({
           message: {
-            token: token,
+            token: item.token,
             notification: { title: title, body: body },
             data: {
               title: title,
@@ -52,8 +57,8 @@ function doPost(e) {
             android: { priority: "HIGH" }
           }
         })
-      } : null;
-    }).filter(Boolean);
+      };
+    });
 
     let sent = 0;
     let failed = 0;
@@ -69,7 +74,7 @@ function doPost(e) {
           failed++;
           const text = response.getContentText() || "";
           if (code === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
-            deleteTokenDocument_(accessToken, docs[i + index].name);
+            deleteTokenDocument_(accessToken, tokenDocs[i + index].doc.name);
           }
           console.warn("FCM send failed (" + code + "): " + text.slice(0, 500));
         }
@@ -79,7 +84,7 @@ function doPost(e) {
     return json_({
       success: true,
       admin: identity.email,
-      devices: docs.length,
+      devices: tokenDocs.length,
       sent: sent,
       failed: failed
     });
