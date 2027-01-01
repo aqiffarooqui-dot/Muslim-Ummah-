@@ -775,7 +775,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Muslim Ummah offers 4 reference subscription plans with ad-free access, premium themes, advanced fasting and Qada tracking, and Tasbih tools. Quran reading and recitations are Coming Soon. Actual checkout prices are supplied by Google Play.",
+                            text = "Muslim Ummah offers 4 reference subscription plans with premium themes, advanced fasting and Qada tracking, custom Dhikr, and supported cloud sync. Quran reading and recitations are Coming Soon. The current build does not show ads to any user. Actual checkout prices are supplied by Google Play.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
