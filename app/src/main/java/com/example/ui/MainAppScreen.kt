@@ -25,7 +25,7 @@ import com.example.ui.viewmodel.MuslimViewModel
 import com.example.data.subscription.PlayBillingManager
 
 sealed class Screen(val route: String, val label: String, val selectedIcon: ImageVector, val unselectedIcon: ImageVector) {
-    // 5 Recommended Main Navigation Tabs
+    // 6 Main Navigation Tabs
     object Home : Screen("home", "Home", Icons.Filled.Home, Icons.Outlined.Home)
     object Quran : Screen("quran", "Quran", Icons.Filled.MenuBook, Icons.Outlined.MenuBook)
     object Hadith : Screen("hadith", "Hadith", Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks)
@@ -44,7 +44,7 @@ sealed class Screen(val route: String, val label: String, val selectedIcon: Imag
     object Settings : Screen("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
     object Admin : Screen("admin", "Admin", Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings)
     object AdminAnnouncements : Screen("admin_announcements", "Announcements", Icons.Filled.Campaign, Icons.Filled.Campaign)
-    object FastingQada : Screen("fasting_qada", "Ramadan", Icons.Filled.Restaurant, Icons.Outlined.Restaurant)
+    object FastingQada : Screen("fasting_qada", "Qada Tracker", Icons.Filled.Restaurant, Icons.Outlined.Restaurant)
 }
 
 @Composable
