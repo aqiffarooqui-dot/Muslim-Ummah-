@@ -484,7 +484,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             // would be rejected by the owner-only Firestore rule.
             val tokenCleanupSucceeded = uid.isBlank() ||
                 runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }.isSuccess
-            GoogleAuthManager.signOut(context)
+            val signOutResult = GoogleAuthManager.signOut(context)
+            if (signOutResult.isFailure) {
+                showStatus("Sign out failed: ${signOutResult.exceptionOrNull()?.localizedMessage ?: "Please try again."}")
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     currentUser = null,
