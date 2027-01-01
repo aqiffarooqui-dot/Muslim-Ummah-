@@ -313,6 +313,20 @@ fun SettingsScreen(
                         checked = prayerNotifsEnabled,
                         onCheckedChange = { prayerNotifsEnabled = it; onSetPrayerNotifications(it) }
                     )
+                    TextButton(
+                        onClick = {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            ).putExtra(
+                                android.provider.Settings.EXTRA_APP_PACKAGE,
+                                context.packageName
+                            )
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Open Android notification & channel settings")
+                    }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                         val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
                         val exactAllowed = alarmManager?.canScheduleExactAlarms() == true
