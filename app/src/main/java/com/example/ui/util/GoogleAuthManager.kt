@@ -11,6 +11,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.local.AppUser
+import com.example.data.notification.FcmTokenRegistrar
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseNetworkException
@@ -115,7 +116,7 @@ object GoogleAuthManager {
                 .build()
 
             val result = credentialManager.getCredential(activity, request)
-            handleCredentialResult(result.credential)
+            handleCredentialResult(result.credential, context)
         } catch (e: GetCredentialCancellationException) {
             Result.failure(Exception("Google Sign-In cancelled by user."))
         } catch (e: NoCredentialException) {
@@ -128,7 +129,7 @@ object GoogleAuthManager {
             Result.failure(getFriendlyAuthErrorMessage(e))
         }
     }
-    private suspend fun handleCredentialResult(credential: androidx.credentials.Credential): Result<AppUser> {
+    private suspend fun handleCredentialResult(credential: androidx.credentials.Credential, context: Context): Result<AppUser> {
         if (credential !is androidx.credentials.CustomCredential ||
             credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
@@ -137,8 +138,21 @@ object GoogleAuthManager {
 
         return try {
             val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseAuth = FirebaseAuth.getInstance()
+            val existingUser = firebaseAuth.currentUser
+            val incomingEmail = googleCredential.id.trim()
+            if (existingUser != null &&
+                !existingUser.email.isNullOrBlank() &&
+                !existingUser.email.equals(incomingEmail, ignoreCase = true)
+            ) {
+                // Remove the old account's token while its Firebase session still
+                // authorizes deletion under the owner-only Firestore token rules.
+                // If cleanup fails, do not silently switch accounts and leave a
+                // stale device token attached to the previous user.
+                FcmTokenRegistrar.unregisterBeforeSignOut(context, existingUser.uid)
+            }
             val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
-            val authResult = FirebaseAuth.getInstance().signInWithCredential(firebaseCredential).await()
+            val authResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
             val firebaseUser = authResult.user ?: throw Exception("Firebase user is null after Google sign-in")
 
             Result.success(
