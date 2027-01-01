@@ -121,9 +121,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         val PREMIUM_FEATURES_CATALOG = listOf(
             PremiumFeatureItem(
                 id = "ad_free",
-                title = "100% Ad-Free Sacred Experience",
-                description = "Uninterrupted focus and reflection without advertisements.",
-                iconName = "Block"
+                title = "No Ads in Current Build",
+                description = "The current app does not display ads to free or Premium users.",
+                iconName = "Block",
+                status = "AVAILABLE_TO_ALL"
             ),
             PremiumFeatureItem(
                 id = "multiple_reciters",
@@ -134,9 +135,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ),
             PremiumFeatureItem(
                 id = "adhan_voices",
-                title = "Historic Adhans & Pre-Prayer Alerts",
-                description = "Authentic Adhan audio from Makkah, Madinah, Al-Aqsa, and Cairo with custom reminders 15 minutes before prayer.",
-                iconName = "NotificationsActive"
+                title = "Custom Adhan Voices (Coming Soon)",
+                description = "Additional Adhan recordings and custom pre-prayer audio are planned; standard prayer notifications are available now.",
+                iconName = "NotificationsActive",
+                status = "COMING_SOON"
             ),
             PremiumFeatureItem(
                 id = "ramadan_qada",
@@ -152,15 +154,16 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ),
             PremiumFeatureItem(
                 id = "unlimited_tasbih",
-                title = "Custom Dhikr Builder & Cloud Sync",
-                description = "Create and record unlimited personalized dhikr routines with audio counter.",
+                title = "Custom Dhikr & Tasbih History",
+                description = "Create personalized Dhikr routines and keep a record of Tasbih activity.",
                 iconName = "RadioButtonChecked"
             ),
             PremiumFeatureItem(
                 id = "ruqyah_duas",
-                title = "Audio Ruqyah & Deep Duas Commentary",
-                description = "Complete audio recitations of Hisn al-Muslim prayers and Quranic Ruqyah protection.",
-                iconName = "VolunteerActivism"
+                title = "Ruqyah Audio & Expanded Dua Commentary (Coming Soon)",
+                description = "Additional Ruqyah audio and expanded commentary are planned after source verification.",
+                iconName = "VolunteerActivism",
+                status = "COMING_SOON"
             )
         )
     }
