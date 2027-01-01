@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import com.example.data.model.CalculationMethod
 import com.example.data.model.CityLocation
 import com.example.data.model.JuristicMethod
@@ -69,6 +70,21 @@ fun SettingsScreen(
     var dailyHadithReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_hadith_reminder_enabled", true)) }
     var dailyDuaReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_dua_reminder_enabled", true)) }
     var tahajjudReminder by remember { mutableStateOf(notificationPrefs.getBoolean("tahajjud_reminder_enabled", false)) }
+    val appNotificationsAllowed = remember(context) {
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val prayerChannelImportance = remember(context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("channel_prayer_times")?.importance
+        } else null
+    }
+    val fcmChannelImportance = remember(context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("muslim_ummah_updates")?.importance
+        } else null
+    }
 
     val recitersList = listOf(
         "Sheikh Mishary Rashid Alafasy",
@@ -333,6 +349,23 @@ fun SettingsScreen(
                     ) {
                         Text("Open Android notification & channel settings")
                     }
+                    Text(
+                        text = buildString {
+                            append(if (appNotificationsAllowed) "App notifications: allowed" else "App notifications: BLOCKED")
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                append("\\nPrayer channel: ")
+                                append(if (prayerChannelImportance == null) "not created" else if (prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                                append("\\nMessage updates channel: ")
+                                append(if (fcmChannelImportance == null) "not created yet" else if (fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!appNotificationsAllowed ||
+                            prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE ||
+                            fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE
+                        ) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                         val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
                         val exactAllowed = alarmManager?.canScheduleExactAlarms() == true
