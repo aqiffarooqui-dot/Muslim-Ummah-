@@ -269,8 +269,9 @@ function syncAllSubscriptions() {
       const fields = doc.fields || {};
       const purchaseToken = fields.purchaseToken && fields.purchaseToken.stringValue;
       const productId = fields.purchaseProductId && fields.purchaseProductId.stringValue;
+      const source = fields.entitlementSource && fields.entitlementSource.stringValue;
       const email = fields.email && fields.email.stringValue || "";
-      if (!uid || !purchaseToken || !productId) return;
+      if (!uid || !purchaseToken || !productId || source !== "GOOGLE_PLAY") return;
 
       const url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
         "com.aistudio.muslimpro.mupv/purchases/subscriptionsv2/tokens/" + encodeURIComponent(purchaseToken);
