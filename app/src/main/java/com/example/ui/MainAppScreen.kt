@@ -31,6 +31,7 @@ sealed class Screen(val route: String, val label: String, val selectedIcon: Imag
     object Hadith : Screen("hadith", "Hadith", Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks)
     object Prayer : Screen("prayer", "Prayer", Icons.Filled.AccessTimeFilled, Icons.Outlined.AccessTime)
     object More : Screen("more", "More", Icons.Filled.Widgets, Icons.Outlined.Widgets)
+    object Ramadan : Screen("ramadan", "Ramadan", Icons.Filled.NightsStay, Icons.Outlined.NightsStay)
 
     // Sub-screens
     object Qibla : Screen("qibla", "Qibla", Icons.Filled.Explore, Icons.Outlined.Explore)
@@ -157,7 +158,7 @@ fun MainAppScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.More)
+            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.Ramadan, Screen.More)
             NavigationBar(
                 modifier = Modifier
                     .testTag("bottom_nav_bar")
@@ -179,6 +180,7 @@ fun MainAppScreen(
                             Screen.AdminAnnouncements,
                             Screen.FastingQada
                         )
+                        Screen.Ramadan -> currentScreen == Screen.Ramadan
                         Screen.Prayer -> currentScreen in listOf(Screen.Prayer, Screen.Qibla)
                         else -> currentScreen == screen
                     }
@@ -260,6 +262,7 @@ fun MainAppScreen(
                     onSetOffset = { viewModel.setCompassOffset(it) },
                     onResetOffset = { viewModel.resetCompassCalibration() }
                 )
+                Screen.Ramadan -> RamadanScreen(uiState = uiState)
                 Screen.More -> MoreHubScreen(
                     uiState = uiState,
                     onNavigate = { route ->
