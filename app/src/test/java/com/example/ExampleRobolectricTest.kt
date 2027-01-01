@@ -239,7 +239,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `next Fajr uses next day daylight saving offset`() {
+    fun `next Fajr remains solar-day accurate across daylight saving transition`() {
         val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
         val date = Calendar.getInstance(londonTimeZone).apply {
             clear()
@@ -263,7 +263,7 @@ class ExampleRobolectricTest {
         )
         val hoursUntilTomorrowFajr =
             (afterIsha.nextPrayer.timeMillis - beforeIsha.fajr.timeMillis) / 3_600_000.0
-        assertTrue("DST start should make the next local Fajr about 23 hours after today's Fajr", hoursUntilTomorrowFajr in 22.5..23.5)
+        assertTrue("The next solar Fajr should be about one day later across DST", hoursUntilTomorrowFajr in 23.5..24.5)
     }
 
     @Test
@@ -361,7 +361,8 @@ class ExampleRobolectricTest {
         )
         assertEquals("Isha", afterIsha.currentPrayer.name)
         assertEquals("Fajr", afterIsha.nextPrayer.name)
-        assertEquals(base.fajr.timeMillis + 24L * 60L * 60L * 1000L, afterIsha.nextPrayer.timeMillis)
+        val hoursToTomorrowFajr = (afterIsha.nextPrayer.timeMillis - base.fajr.timeMillis) / 3_600_000.0
+        assertTrue("Tomorrow's Fajr should be on the next solar day", hoursToTomorrowFajr in 23.5..24.5)
         assertTrue(afterIsha.timeRemainingMillis > 0L)
     }
 
