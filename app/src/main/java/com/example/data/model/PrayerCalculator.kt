@@ -133,7 +133,7 @@ object PrayerCalculator {
         // Fajr. At high latitudes the sun may not reach the configured twilight
         // angle; use the angle-based portion of the night instead of clamping to
         // an artificial midnight/noon value.
-        val nightLengthHours = (2.0 * sunriseHourAngle / 15.0).coerceIn(0.0, 24.0)
+        val nightLengthHours = (24.0 - 2.0 * sunriseHourAngle / 15.0).coerceIn(0.0, 24.0)
         val fajrHourAngle = calculateHourAngleOrNull(-method.fajrAngle, latitude, declination)
         val fajr = if (fajrHourAngle != null) {
             fixHour(solarNoon - fajrHourAngle / 15.0)
