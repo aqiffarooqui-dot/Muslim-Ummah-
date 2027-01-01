@@ -99,7 +99,7 @@ fun PaywallModal(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Elevate your sacred worship with verified tools, audio downloads and an ad-free experience.",
+                text = "Unlock additional worship tools, supported cloud sync, premium themes and an ad-free experience.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -123,7 +123,7 @@ fun PaywallModal(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 7 Real Feature Capabilities
+            // Premium capabilities currently available in the app.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,13 +132,13 @@ fun PaywallModal(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BenefitItem("1. 100% Ad-Free Sacred Atmosphere")
-                BenefitItem("2. Muslim Ummah AI: Source-verified Islamic assistant with citations")
-                BenefitItem("3. Advanced Quran Tools: Memorization mode, Khatam planner & Ayah repeat loops")
-                BenefitItem("4. Holy Sanctuary Recitations: Mishary, Sudais, Shuraim & Al-Ghamdi")
-                BenefitItem("5. Complete Hadith Library: Kutub al-Sittah & cross-language search")
-                BenefitItem("6. Cloud Sync: Reading positions, notes and bookmarks across devices")
-                BenefitItem("7. Premium Themes: Imperial Gold, Sacred Green, OLED Dark & Paper White")
+                BenefitItem("1. Ad-free experience")
+                BenefitItem("2. Source-aware AI assistant with cautious, limited guidance")
+                BenefitItem("3. Advanced fasting and Qada tracking tools")
+                BenefitItem("4. Premium themes and visual customization")
+                BenefitItem("5. Supported cloud sync for notes and bookmarks")
+                BenefitItem("6. Advanced Tasbih presets and Dhikr history")
+                BenefitItem("7. Additional Ruqyah and Dua tools where available")
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -152,7 +152,7 @@ fun PaywallModal(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // The 5 Official Plans in a Horizontal Selector
+            // The 4 configured Google Play subscription plans
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
