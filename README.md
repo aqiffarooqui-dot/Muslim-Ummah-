@@ -92,7 +92,7 @@ The CI workflow is configured in `.github/workflows/android.yml`:
 - **Triggers**: On every push to `main` or `fix/muslim-ummah-audit-2026-10`, pull requests targeting `main`, version tags matching `v*`, or manual `workflow_dispatch`.
 - **Steps**:
   1. Sets up JDK 17 (Temurin).
-  2. Restores `debug.keystore` from base64.
+  2. Restores the cached CI debug keystore or generates it on the first run.
   3. Executes unit tests (`./gradlew testDebugUnitTest`).
   4. Compiles the debug APK (`./gradlew assembleDebug`).
   5. Verifies the APK archive, signature, and application ID, then uploads the debug APK as `Muslim-Ummah-Debug-APK`.
@@ -101,7 +101,7 @@ The CI workflow is configured in `.github/workflows/android.yml`:
 ---
 
 ### 4. Release Signing Configuration (Optional)
-When you are ready to produce a signed release APK :
+When you are ready to produce a signed release APK:
 1. Generate an upload keystore:
    ```bash
    keytool -genkey -v -keystore my-upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
