@@ -62,7 +62,8 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
             intent.action == Intent.ACTION_TIME_CHANGED ||
-            intent.action == Intent.ACTION_DATE_CHANGED
+            intent.action == Intent.ACTION_DATE_CHANGED ||
+            intent.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
         ) {
             Log.i("BootReceiver", "Device rebooted or timezone changed. Rescheduling prayer alarms.")
             val prefs = context.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
