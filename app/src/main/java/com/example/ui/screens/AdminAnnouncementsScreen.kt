@@ -186,7 +186,7 @@ fun AdminAnnouncementsScreen(
                                             announcement.id
                                         )
                                         pushResult.fold(
-                                            onSuccess = { sent -> "Announcement published in-app; push sent to $sent registered device(s)." },
+                                            onSuccess = { sent -> "Announcement published in-app; FCM accepted the push for $sent registered device(s)." },
                                             onFailure = { error -> "Announcement published in-app; push not sent: ${error.localizedMessage ?: "relay not configured"}" }
                                         )
                                     } else {
