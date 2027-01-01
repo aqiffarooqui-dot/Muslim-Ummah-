@@ -188,6 +188,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     private var timerJob: Job? = null
     private var lastAlarmScheduleFingerprint: String? = null
+    private var lastObservedPrayerTrackerDateKey: String? = null
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     init {
@@ -763,6 +764,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun observePrayerTracker() {
         val todayKey = dateFormat.format(Date())
+        if (lastObservedPrayerTrackerDateKey == todayKey) return
+        lastObservedPrayerTrackerDateKey = todayKey
         viewModelScope.launch {
             repository.getPrayerTracker(todayKey).collect { record ->
                 if (record != null) {
@@ -888,6 +891,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 currentHijriDate = HijriCalendarHelper.getHijriDate()
             )
         }
+        // The prayer tracker must roll over at local midnight while the app stays open.
+        observePrayerTracker()
         try {
             val app = getApplication<Application>()
             val prefs = app.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
