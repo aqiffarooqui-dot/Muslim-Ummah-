@@ -11,7 +11,13 @@ const PROJECT_ID = "muslim-ummah-d970c";
 const IDENTITY_LOOKUP_URL = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 function doGet() {
-  return json_({ success: true, service: "Muslim Ummah FCM relay", status: "ready" });
+  const props = PropertiesService.getScriptProperties();
+  return json_({
+    success: true,
+    service: "Muslim Ummah FCM relay",
+    status: "ready",
+    purchaseVerificationEnabled: props.getProperty("PLAY_PURCHASE_VERIFICATION_ENABLED") === "true"
+  });
 }
 
 function doPost(e) {
