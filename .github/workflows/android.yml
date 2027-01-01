@@ -2,7 +2,8 @@ name: Android CI / CD - Build APK
 
 on:
   push:
-    branches: [ main, fix/muslim-ummah-audit-2026-10 ]
+    # Open pull requests already run CI on synchronize; avoid duplicate push/PR builds.
+    branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
