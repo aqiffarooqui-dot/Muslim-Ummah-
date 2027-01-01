@@ -22,6 +22,7 @@ import com.example.ui.components.AuthDialog
 import com.example.ui.components.PaywallModal
 import com.example.ui.screens.*
 import com.example.ui.viewmodel.MuslimViewModel
+import com.example.data.subscription.PlayBillingManager
 
 sealed class Screen(val route: String, val label: String, val selectedIcon: ImageVector, val unselectedIcon: ImageVector) {
     // 5 Recommended Main Navigation Tabs
@@ -128,6 +129,11 @@ fun MainAppScreen(
     }
 
     LaunchedEffect(uiState.currentUser?.uid) {
+        if (!uiState.currentUser?.uid.isNullOrBlank()) {
+            // Retry restoration after Firebase sign-in so Play purchases are
+            // verified against the correct Muslim Ummah account.
+            PlayBillingManager.restorePurchases { _, _ -> }
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context,
