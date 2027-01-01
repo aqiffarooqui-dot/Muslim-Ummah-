@@ -223,7 +223,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Text(
-                                    text = "Ad-free • Premium Themes • Qada Tracker • Tasbih Tools",
+                                    text = "Premium Themes • Qada Tracker • Tasbih Tools",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                                 )
