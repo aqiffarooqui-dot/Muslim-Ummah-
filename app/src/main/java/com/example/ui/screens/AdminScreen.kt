@@ -47,6 +47,7 @@ fun AdminScreen(
     subscriptionPlans: List<SubscriptionPlanConfig> = com.example.data.subscription.SubscriptionPricingManager.plansState.value,
     onPublishPricing: (List<SubscriptionPlanConfig>) -> Unit = {},
     onCalculateSuggestions: (basePlanId: String, basePrice: Int) -> Map<String, Int> = { id, p -> com.example.data.subscription.SubscriptionPricingManager.calculateSuggestedPrices(id, p) },
+    onManageAnnouncements: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showAddUserDialog by remember { mutableStateOf(false) }
@@ -153,6 +154,17 @@ fun AdminScreen(
                         }
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onManageAnnouncements,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Campaign, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Publish App Announcement")
             }
 
             Spacer(modifier = Modifier.height(16.dp))
