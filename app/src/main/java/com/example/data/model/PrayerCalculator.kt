@@ -57,7 +57,8 @@ data class CityLocation(
     val country: String,
     val latitude: Double,
     val longitude: Double,
-    val timezoneOffsetHours: Double
+    val timezoneOffsetHours: Double,
+    val timezoneId: String? = null
 )
 
 object PrayerCalculator {
@@ -92,7 +93,7 @@ object PrayerCalculator {
         CityLocation("Madinah", "Saudi Arabia", 24.5247, 39.5692, 3.0),
         // International reference
         CityLocation("Dubai", "UAE", 25.2048, 55.2708, 4.0),
-        CityLocation("London", "United Kingdom", 51.5074, -0.1278, 0.0)
+        CityLocation("London", "United Kingdom", 51.5074, -0.1278, 0.0, "Europe/London")
     )
 
     fun calculateTimes(
