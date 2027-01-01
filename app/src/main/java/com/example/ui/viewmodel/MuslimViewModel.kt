@@ -192,19 +192,28 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         val prayerPrefs = application.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
-        if (prayerPrefs.contains("city_latitude") && prayerPrefs.contains("city_longitude")) {
-            val fallbackCity = PrayerCalculator.POPULAR_CITIES.first()
-            _uiState.update {
-                it.copy(
-                    selectedCity = CityLocation(
-                        name = prayerPrefs.getString("city_name", fallbackCity.name) ?: fallbackCity.name,
-                        country = prayerPrefs.getString("city_country", fallbackCity.country) ?: fallbackCity.country,
-                        latitude = prayerPrefs.getFloat("city_latitude", fallbackCity.latitude.toFloat()).toDouble(),
-                        longitude = prayerPrefs.getFloat("city_longitude", fallbackCity.longitude.toFloat()).toDouble(),
-                        timezoneOffsetHours = prayerPrefs.getFloat("city_timezone_offset", fallbackCity.timezoneOffsetHours.toFloat()).toDouble()
-                    )
-                )
-            }
+        val savedMethod = runCatching {
+            CalculationMethod.valueOf(prayerPrefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
+        }.getOrDefault(CalculationMethod.KARACHI)
+        val savedJuristic = runCatching {
+            JuristicMethod.valueOf(prayerPrefs.getString("juristic_method", JuristicMethod.HANAFI.name) ?: JuristicMethod.HANAFI.name)
+        }.getOrDefault(JuristicMethod.HANAFI)
+        val fallbackCity = PrayerCalculator.POPULAR_CITIES.first()
+        val savedCity = if (prayerPrefs.contains("city_latitude") && prayerPrefs.contains("city_longitude")) {
+            CityLocation(
+                name = prayerPrefs.getString("city_name", fallbackCity.name) ?: fallbackCity.name,
+                country = prayerPrefs.getString("city_country", fallbackCity.country) ?: fallbackCity.country,
+                latitude = prayerPrefs.getFloat("city_latitude", fallbackCity.latitude.toFloat()).toDouble(),
+                longitude = prayerPrefs.getFloat("city_longitude", fallbackCity.longitude.toFloat()).toDouble(),
+                timezoneOffsetHours = prayerPrefs.getFloat("city_timezone_offset", fallbackCity.timezoneOffsetHours.toFloat()).toDouble()
+            )
+        } else fallbackCity
+        _uiState.update {
+            it.copy(
+                selectedCity = savedCity,
+                calculationMethod = savedMethod,
+                juristicMethod = savedJuristic
+            )
         }
         val database = AppDatabase.getDatabase(application)
         repository = MuslimRepository(database.muslimDao())
@@ -825,11 +834,15 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setCalculationMethod(method: CalculationMethod) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putString("calculation_method", method.name).apply()
         _uiState.update { it.copy(calculationMethod = method) }
         recalculatePrayerTimes()
     }
 
     fun setJuristicMethod(method: JuristicMethod) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putString("juristic_method", method.name).apply()
         _uiState.update { it.copy(juristicMethod = method) }
         recalculatePrayerTimes()
     }
