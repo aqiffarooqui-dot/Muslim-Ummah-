@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
@@ -312,11 +313,30 @@ object PlayBillingManager : PurchasesUpdatedListener {
      */
     fun restorePurchases(onComplete: (Int, String) -> Unit) {
         val client = billingClient
-        if (client == null || !client.isReady) {
-            onComplete(0, "Billing client not connected.")
+        if (client == null) {
+            onComplete(0, "Google Play Billing is not initialized.")
             return
         }
+        if (!client.isReady) {
+            scope.launch {
+                repeat(20) {
+                    if (client.isReady) {
+                        queryPurchases(client, onComplete)
+                        return@launch
+                    }
+                    delay(500)
+                }
+                onComplete(0, "Google Play Billing connection timed out. Try Restore Purchases again.")
+            }
+            return
+        }
+        queryPurchases(client, onComplete)
+    }
 
+    private fun queryPurchases(
+        client: BillingClient,
+        onComplete: (Int, String) -> Unit
+    ) {
         val params = QueryPurchasesParams.newBuilder()
             .setProductType(ProductType.SUBS)
             .build()
