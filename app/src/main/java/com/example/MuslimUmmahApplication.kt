@@ -4,9 +4,8 @@ import android.app.Application
 import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
+import com.example.data.notification.FcmTokenRegistrar
 
 class MuslimUmmahApplication : Application() {
     override fun onCreate() {
@@ -20,24 +19,20 @@ class MuslimUmmahApplication : Application() {
             }
             // Register FCM token whenever a user is signed in, including app relaunches.
             FirebaseAuth.getInstance().addAuthStateListener { auth ->
-                val uid = auth.currentUser?.uid ?: return@addAuthStateListener
+                val uid = auth.currentUser?.uid
+                val prefs = getSharedPreferences("muslim_ummah_fcm_registration", MODE_PRIVATE)
+                val previousUid = prefs.getString("registered_uid", null)
+                if (uid == null) {
+                    if (!previousUid.isNullOrBlank()) {
+                        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                            FcmTokenRegistrar.unregister(this, previousUid, token)
+                        }
+                    }
+                    return@addAuthStateListener
+                }
                 FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { token ->
-                        FirebaseFirestore.getInstance()
-                            .collection("users")
-                            .document(uid)
-                            .collection("deviceTokens")
-                            .document(token)
-                            .set(
-                                mapOf(
-                                    "token" to token,
-                                    "platform" to "android",
-                                    "updatedAt" to FieldValue.serverTimestamp()
-                                )
-                            )
-                            .addOnFailureListener { error ->
-                                Log.w("MuslimUmmahApp", "FCM token registration failed: ${error.message}")
-                            }
+                        FcmTokenRegistrar.register(this, uid, token)
                     }
                     .addOnFailureListener { error ->
                         Log.w("MuslimUmmahApp", "Could not obtain FCM token: ${error.message}")
