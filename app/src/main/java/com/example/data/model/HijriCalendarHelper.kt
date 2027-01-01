@@ -57,7 +57,9 @@ object HijriCalendarHelper {
     )
 
     /**
-     * Converts a Gregorian calendar date to Hijri date using accurate astronomical arithmetic
+     * Converts a Gregorian date using a tabular arithmetic Hijri calendar.
+     * This is an estimate, not a local moon-sighting determination; dates can
+     * differ by a day depending on the community's verified calendar.
      */
     fun getHijriDate(calendar: Calendar = Calendar.getInstance()): HijriDate {
         val y = calendar.get(Calendar.YEAR)
