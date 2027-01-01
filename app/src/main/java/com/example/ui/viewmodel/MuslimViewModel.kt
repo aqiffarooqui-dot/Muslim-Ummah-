@@ -173,6 +173,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     val audioPlayer = AudioRecitationPlayer(application)
     private val compassManager = CompassSensorManager(application)
     private val compassPrefs = application.getSharedPreferences("muslim_ummah_compass", Context.MODE_PRIVATE)
+    private val tasbihPrefs = application.getSharedPreferences("muslim_ummah_tasbih", Context.MODE_PRIVATE)
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
         vibratorManager?.defaultVibrator
@@ -201,6 +202,22 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         val savedCompassOffset = compassPrefs.getFloat("compass_offset_degrees", 0f).coerceIn(-180f, 180f)
         compassManager.setCalibrationOffset(savedCompassOffset)
         _uiState.update { it.copy(compassOffsetDegrees = savedCompassOffset) }
+
+        val savedDhikrIndex = tasbihPrefs.getInt("current_dhikr_index", 0)
+            .coerceIn(0, TasbihData.PRESETS.lastIndex)
+        val savedTarget = tasbihPrefs.getInt(
+            "target",
+            TasbihData.PRESETS[savedDhikrIndex].defaultTarget
+        ).coerceAtLeast(1)
+        _uiState.update {
+            it.copy(
+                currentDhikrIndex = savedDhikrIndex,
+                tasbihCount = tasbihPrefs.getInt("count", 0).coerceIn(0, savedTarget - 1),
+                tasbihTarget = savedTarget,
+                tasbihLaps = tasbihPrefs.getInt("laps", 0).coerceAtLeast(0),
+                tasbihVibrationEnabled = tasbihPrefs.getBoolean("vibration_enabled", true)
+            )
+        }
 
         val prayerPrefs = application.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
         val savedMethod = runCatching {
@@ -1029,42 +1046,49 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     // Tasbih Actions
     fun incrementTasbih() {
-        val currentCount = _uiState.value.tasbihCount + 1
-        val target = _uiState.value.tasbihTarget
-        var laps = _uiState.value.tasbihLaps
+        val state = _uiState.value
+        val currentCount = state.tasbihCount + 1
+        val target = state.tasbihTarget
+        var laps = state.tasbihLaps
 
-        if (_uiState.value.tasbihVibrationEnabled) {
-            vibrateGentle()
-        }
+        if (state.tasbihVibrationEnabled) vibrateGentle()
 
         if (currentCount >= target) {
             laps += 1
             vibrateGoalReached()
-            _uiState.update {
-                it.copy(
-                    tasbihCount = 0,
-                    tasbihLaps = laps
-                )
-            }
+            _uiState.update { it.copy(tasbihCount = 0, tasbihLaps = laps) }
+            saveTasbihHistorySnapshot(state.currentDhikrIndex, target, target, laps)
         } else {
             _uiState.update { it.copy(tasbihCount = currentCount) }
         }
-
-        saveCurrentTasbihSession()
+        persistTasbihSession()
     }
 
     fun resetTasbih() {
-        _uiState.update {
-            it.copy(
-                tasbihCount = 0,
-                tasbihLaps = 0
+        val state = _uiState.value
+        if (state.tasbihCount > 0) {
+            saveTasbihHistorySnapshot(
+                state.currentDhikrIndex,
+                state.tasbihCount,
+                state.tasbihTarget,
+                state.tasbihLaps
             )
         }
-        saveCurrentTasbihSession()
+        _uiState.update { it.copy(tasbihCount = 0, tasbihLaps = 0) }
+        persistTasbihSession()
     }
 
     fun selectDhikr(index: Int) {
         val preset = TasbihData.PRESETS.getOrNull(index) ?: return
+        val state = _uiState.value
+        if (state.tasbihCount > 0) {
+            saveTasbihHistorySnapshot(
+                state.currentDhikrIndex,
+                state.tasbihCount,
+                state.tasbihTarget,
+                state.tasbihLaps
+            )
+        }
         _uiState.update {
             it.copy(
                 currentDhikrIndex = index,
@@ -1073,26 +1097,45 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 tasbihLaps = 0
             )
         }
+        persistTasbihSession()
     }
 
     fun setTasbihTarget(target: Int) {
-        _uiState.update { it.copy(tasbihTarget = target) }
+        _uiState.update { it.copy(tasbihTarget = target.coerceAtLeast(1)) }
+        persistTasbihSession()
     }
 
     fun toggleTasbihVibration() {
         _uiState.update { it.copy(tasbihVibrationEnabled = !it.tasbihVibrationEnabled) }
+        persistTasbihSession()
     }
 
-    private fun saveCurrentTasbihSession() {
-        val preset = TasbihData.PRESETS[_uiState.value.currentDhikrIndex]
+    private fun persistTasbihSession() {
+        val state = _uiState.value
+        tasbihPrefs.edit()
+            .putInt("current_dhikr_index", state.currentDhikrIndex)
+            .putInt("count", state.tasbihCount)
+            .putInt("target", state.tasbihTarget)
+            .putInt("laps", state.tasbihLaps)
+            .putBoolean("vibration_enabled", state.tasbihVibrationEnabled)
+            .apply()
+    }
+
+    private fun saveTasbihHistorySnapshot(
+        dhikrIndex: Int,
+        count: Int,
+        target: Int,
+        laps: Int
+    ) {
+        val preset = TasbihData.PRESETS.getOrNull(dhikrIndex) ?: return
         viewModelScope.launch {
             repository.saveTasbih(
                 TasbihRecord(
                     dhikrText = preset.title,
                     arabicText = preset.arabic,
-                    count = _uiState.value.tasbihCount,
-                    target = _uiState.value.tasbihTarget,
-                    laps = _uiState.value.tasbihLaps
+                    count = count,
+                    target = target,
+                    laps = laps
                 )
             )
         }
