@@ -40,3 +40,15 @@ The Apps Script:
 - Google Play purchase verification requires a Play Console API-linked service account. The Android app binds each purchase to the signed-in Firebase UID using a SHA-256 obfuscated account ID; the relay checks that binding before granting entitlement. Until Play API access is correctly configured and explicitly enabled in Script Properties, checkout remains disabled rather than accepting payment without server verification.
 - This does not require Firebase Blaze. Firebase Authentication, Firestore, and FCM still need to be enabled in the existing project.
 - Firestore rules in the repository must be deployed separately. The Apps Script service account uses Google Cloud IAM for its server-side Firestore access.
+
+
+## Google Play subscription verification
+
+The relay verifies subscriptions for Android package `com.aistudio.muslimpro.mupv` and the configured products:
+
+- `muslim_ummah_sub_7d`
+- `muslim_ummah_sub_1m`
+- `muslim_ummah_sub_3m`
+- `muslim_ummah_sub_9m`
+
+The Play Billing client attaches a SHA-256 obfuscated Firebase UID to each new purchase. The relay compares this with Google Play's `externalAccountIdentifiers.obfuscatedExternalAccountId` before it writes Premium entitlement fields. It rejects unknown product IDs, expired/non-entitled subscription states, and purchase tokens already linked to another Muslim Ummah account.
