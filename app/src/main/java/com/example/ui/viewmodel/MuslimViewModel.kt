@@ -877,8 +877,24 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun recalculatePrayerTimes() {
         val city = _uiState.value.selectedCity
+        // Derive the calendar date in the selected city's clock, not the phone's
+        // timezone. This matters around midnight when the selected city is abroad.
+        val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
+        val sign = if (offsetMinutes >= 0) "+" else "-"
+        val absoluteOffset = kotlin.math.abs(offsetMinutes)
+        val cityTimeZone = java.util.TimeZone.getTimeZone(
+            String.format(Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60)
+        )
+        val cityCalendar = Calendar.getInstance(cityTimeZone)
+        val cityDateKey = String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cityCalendar.get(Calendar.YEAR),
+            cityCalendar.get(Calendar.MONTH) + 1,
+            cityCalendar.get(Calendar.DAY_OF_MONTH)
+        )
         val times = PrayerCalculator.calculateTimes(
-            calendar = Calendar.getInstance(),
+            calendar = cityCalendar,
             latitude = city.latitude,
             longitude = city.longitude,
             timezoneOffsetHours = city.timezoneOffsetHours,
@@ -902,7 +918,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             val duaEnabled = prefs.getBoolean("daily_dua_reminder_enabled", true)
             val tahajjudEnabled = prefs.getBoolean("tahajjud_reminder_enabled", false)
             val fingerprint = listOf(
-                dateFormat.format(times.date), city.name, city.latitude, city.longitude,
+                cityDateKey, city.name, city.latitude, city.longitude,
                 _uiState.value.calculationMethod.name, _uiState.value.juristicMethod.name,
                 prayerEnabled, quranEnabled, hadithEnabled, duaEnabled, tahajjudEnabled
             ).joinToString("|")
