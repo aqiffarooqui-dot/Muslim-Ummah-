@@ -63,7 +63,10 @@ function doPost(e) {
               body: body,
               announcementId: announcementId
             },
-            android: { priority: "HIGH" }
+            android: {
+              priority: "HIGH",
+              notification: { channel_id: "muslim_ummah_updates" }
+            }
           }
         })
       };
