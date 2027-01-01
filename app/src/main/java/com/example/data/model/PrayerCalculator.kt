@@ -130,9 +130,16 @@ object PrayerCalculator {
         val sunrise = fixHour(solarNoon - sunriseHourAngle / 15.0)
         val sunset = fixHour(solarNoon + sunriseHourAngle / 15.0)
 
-        // Fajr
-        val fajrHourAngle = calculateHourAngle(-method.fajrAngle, latitude, declination)
-        val fajr = fixHour(solarNoon - fajrHourAngle / 15.0)
+        // Fajr. At high latitudes the sun may not reach the configured twilight
+        // angle; use the angle-based portion of the night instead of clamping to
+        // an artificial midnight/noon value.
+        val nightLengthHours = (2.0 * sunriseHourAngle / 15.0).coerceIn(0.0, 24.0)
+        val fajrHourAngle = calculateHourAngleOrNull(-method.fajrAngle, latitude, declination)
+        val fajr = if (fajrHourAngle != null) {
+            fixHour(solarNoon - fajrHourAngle / 15.0)
+        } else {
+            fixHour(sunrise - nightLengthHours * (method.fajrAngle / 60.0))
+        }
 
         // Asr calculation based on Shadow Factor (1 for Shafi, 2 for Hanafi)
         val asrAngle = -Math.toDegrees(atan(1.0 / (juristic.shadowFactor + tan(Math.toRadians(abs(latitude - declination))))))
@@ -142,12 +149,17 @@ object PrayerCalculator {
         // Maghrib is identical to Sunset in standard Sunni jurisprudence
         val maghrib = sunset
 
-        // Isha
+        // Isha. Use the configured interval where the method defines one;
+        // otherwise apply the same angle-based high-latitude fallback if needed.
         val isha = if (method.ishaIntervalMin != null) {
             fixHour(maghrib + (method.ishaIntervalMin.toDouble() / 60.0))
         } else {
-            val ishaHourAngle = calculateHourAngle(-method.ishaAngle, latitude, declination)
-            fixHour(solarNoon + ishaHourAngle / 15.0)
+            val ishaHourAngle = calculateHourAngleOrNull(-method.ishaAngle, latitude, declination)
+            if (ishaHourAngle != null) {
+                fixHour(solarNoon + ishaHourAngle / 15.0)
+            } else {
+                fixHour(maghrib + nightLengthHours * (method.ishaAngle / 60.0))
+            }
         }
 
         // Prayer fractions are expressed in the selected city's local clock. Convert
@@ -242,10 +254,15 @@ object PrayerCalculator {
     }
 
     private fun calculateHourAngle(alpha: Double, latitude: Double, declination: Double): Double {
+        return calculateHourAngleOrNull(alpha, latitude, declination)
+            ?: if (alpha < 0.0) 180.0 else 0.0
+    }
+
+    private fun calculateHourAngleOrNull(alpha: Double, latitude: Double, declination: Double): Double? {
         val cosHourAngle = (sin(Math.toRadians(alpha)) - sin(Math.toRadians(latitude)) * sin(Math.toRadians(declination))) /
                 (cos(Math.toRadians(latitude)) * cos(Math.toRadians(declination)))
-        val clamped = cosHourAngle.coerceIn(-1.0, 1.0)
-        return Math.toDegrees(acos(clamped))
+        if (!cosHourAngle.isFinite() || cosHourAngle !in -1.0..1.0) return null
+        return Math.toDegrees(acos(cosHourAngle))
     }
 
     private fun fixAngle(a: Double): Double {
