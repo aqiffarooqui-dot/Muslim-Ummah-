@@ -41,6 +41,7 @@ sealed class Screen(val route: String, val label: String, val selectedIcon: Imag
     object Calendar : Screen("calendar", "Calendar", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth)
     object Settings : Screen("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
     object Admin : Screen("admin", "Admin", Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings)
+    object AdminAnnouncements : Screen("admin_announcements", "Announcements", Icons.Filled.Campaign, Icons.Outlined.Campaign)
     object FastingQada : Screen("fasting_qada", "Ramadan", Icons.Filled.Restaurant, Icons.Outlined.Restaurant)
 }
 
@@ -121,7 +122,7 @@ fun MainAppScreen(
     // System Back Handler
     BackHandler(enabled = currentScreen != Screen.Home) {
         currentScreen = when (currentScreen) {
-            Screen.AiAssistant, Screen.MyJourney, Screen.Tasbih, Screen.Duas, Screen.NamesOfAllah, Screen.Calendar, Screen.Settings, Screen.Admin, Screen.FastingQada -> Screen.More
+            Screen.AiAssistant, Screen.MyJourney, Screen.Tasbih, Screen.Duas, Screen.NamesOfAllah, Screen.Calendar, Screen.Settings, Screen.Admin, Screen.AdminAnnouncements, Screen.FastingQada -> Screen.More
             Screen.Qibla -> Screen.Prayer
             else -> Screen.Home
         }
@@ -149,6 +150,7 @@ fun MainAppScreen(
                             Screen.Calendar,
                             Screen.Settings,
                             Screen.Admin,
+                            Screen.AdminAnnouncements,
                             Screen.FastingQada
                         )
                         Screen.Prayer -> currentScreen in listOf(Screen.Prayer, Screen.Qibla)
@@ -308,8 +310,10 @@ fun MainAppScreen(
                         viewModel.addNewUserByAdmin(email, name, isPrem, plan)
                     },
                     onSearchChange = { viewModel.setAdminUserSearch(it) },
-                    onFilterPlanChange = { viewModel.setAdminFilterPlan(it) }
+                    onFilterPlanChange = { viewModel.setAdminFilterPlan(it) },
+                    onManageAnnouncements = { currentScreen = Screen.AdminAnnouncements }
                 )
+                Screen.AdminAnnouncements -> AdminAnnouncementsScreen(uiState = uiState)
                 Screen.Settings -> SettingsScreen(
                     uiState = uiState,
                     onSelectCity = { viewModel.setCity(it) },
