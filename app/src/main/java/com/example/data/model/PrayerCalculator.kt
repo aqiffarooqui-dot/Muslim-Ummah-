@@ -186,24 +186,31 @@ object PrayerCalculator {
         val nowMillis = System.currentTimeMillis()
         val allTimes = listOf(fajrPt, sunrisePt, dhuhrPt, asrPt, maghribPt, ishaPt)
 
-        var nextIndex = allTimes.indexOfFirst { it.timeMillis > nowMillis }
-        if (nextIndex == -1) nextIndex = 0
-
-        val nextPt = allTimes[nextIndex].copy(isNext = true)
-        val currentIndex = if (nextIndex == 0) allTimes.lastIndex else nextIndex - 1
-        val currentPt = allTimes[currentIndex].copy(isCurrent = true)
-
-        val remaining = if (nextPt.timeMillis > nowMillis) {
-            nextPt.timeMillis - nowMillis
+        // Sunrise is a boundary for Fajr, not one of the five daily salah times.
+        val salahTimes = listOf(fajrPt, dhuhrPt, asrPt, maghribPt, ishaPt)
+        val nextIndex = salahTimes.indexOfFirst { it.timeMillis > nowMillis }
+        val nextPt: PrayerTime
+        val currentPt: PrayerTime
+        if (nextIndex == -1) {
+            // After Isha, the next salah is tomorrow's Fajr.
+            currentPt = salahTimes.last().copy(isCurrent = true)
+            nextPt = fajrPt.copy(timeMillis = fajrPt.timeMillis + 24L * 60L * 60L * 1000L, isNext = true)
         } else {
-            (nextPt.timeMillis + 24 * 3600 * 1000L) - nowMillis
+            nextPt = salahTimes[nextIndex].copy(isNext = true)
+            currentPt = if (nextIndex == 0) {
+                salahTimes.last().copy(
+                    timeMillis = salahTimes.last().timeMillis - 24L * 60L * 60L * 1000L,
+                    isCurrent = true
+                )
+            } else {
+                salahTimes[nextIndex - 1].copy(isCurrent = true)
+            }
         }
 
-        val totalInterval = if (nextPt.timeMillis > currentPt.timeMillis) {
-            (nextPt.timeMillis - currentPt.timeMillis).toFloat()
-        } else {
-            (24 * 3600 * 1000L).toFloat()
-        }
+        val remaining = (nextPt.timeMillis - nowMillis).coerceAtLeast(0L)
+        val totalInterval = (nextPt.timeMillis - currentPt.timeMillis)
+            .coerceAtLeast(1L)
+            .toFloat()
         val elapsed = (nowMillis - currentPt.timeMillis).toFloat()
         val progress = (elapsed / totalInterval).coerceIn(0f, 1f)
 
