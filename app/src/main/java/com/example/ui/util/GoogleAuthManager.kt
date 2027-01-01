@@ -284,14 +284,22 @@ object GoogleAuthManager {
     /**
      * Signs out from Firebase and clears Android Credential Manager session
      */
-    suspend fun signOut(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun signOut(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            // Firebase sign-out is the authoritative session change. Clear the
+            // Credential Manager state as best effort without undoing that result.
             FirebaseAuth.getInstance().signOut()
-            val credentialManager = CredentialManager.create(context)
-            credentialManager.clearCredentialState(ClearCredentialStateRequest())
-            Log.d(TAG, "Successfully signed out from Firebase & Credential Manager")
+            runCatching {
+                val credentialManager = CredentialManager.create(context)
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            }.onFailure { error ->
+                Log.w(TAG, "Firebase signed out, but Credential Manager cleanup failed: ${error.message}", error)
+            }
+            Log.d(TAG, "Successfully signed out from Firebase")
+            Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error during sign out: ${e.message}", e)
+            Log.e(TAG, "Error during Firebase sign out: ${e.message}", e)
+            Result.failure(e)
         }
     }
 
