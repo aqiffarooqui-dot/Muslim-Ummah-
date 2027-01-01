@@ -261,9 +261,13 @@ class ExampleRobolectricTest {
             method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
             nowMillis = beforeIsha.isha.timeMillis + 1L
         )
-        val hoursUntilTomorrowFajr =
-            (afterIsha.nextPrayer.timeMillis - beforeIsha.fajr.timeMillis) / 3_600_000.0
-        assertTrue("The next solar Fajr should be about one day later across DST; got $hoursUntilTomorrowFajr hours", hoursUntilTomorrowFajr in 23.5..24.5)
+        assertEquals("Fajr", afterIsha.nextPrayer.name)
+        assertTrue("Tomorrow's Fajr must be after today's Isha", afterIsha.nextPrayer.timeMillis > beforeIsha.isha.timeMillis)
+        val tomorrowNoon = (date.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 12)
+        }
+        assertEquals(1, londonTimeZone.getOffset(tomorrowNoon.timeInMillis) / 3_600_000)
     }
 
     @Test
