@@ -313,6 +313,33 @@ fun SettingsScreen(
                         checked = prayerNotifsEnabled,
                         onCheckedChange = { prayerNotifsEnabled = it; onSetPrayerNotifications(it) }
                     )
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
+                        val exactAllowed = alarmManager?.canScheduleExactAlarms() == true
+                        Text(
+                            text = if (exactAllowed) {
+                                "Precise prayer alarm access is enabled."
+                            } else {
+                                "For more punctual prayer alerts, allow Alarms & reminders access in Android settings. Without it, Android may delay alerts."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                        )
+                        if (!exactAllowed) {
+                            TextButton(
+                                onClick = {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        android.net.Uri.parse("package:${context.packageName}")
+                                    )
+                                    runCatching { context.startActivity(intent) }
+                                }
+                            ) {
+                                Text("Allow precise prayer alerts")
+                            }
+                        }
+                    }
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Daily Quran Ayah Reminder",
