@@ -83,7 +83,13 @@ class BootReceiver : BroadcastReceiver() {
                 ?.takeIf { it.isNotBlank() }
                 ?.let { TimeZone.getTimeZone(it) }
                 ?: TimeZone.getTimeZone(fixedOffsetZone)
-            val effectiveTimezoneOffset = cityTimeZone.getOffset(System.currentTimeMillis()).toDouble() /
+            val prayerDayNoon = (Calendar.getInstance(cityTimeZone)).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val effectiveTimezoneOffset = cityTimeZone.getOffset(prayerDayNoon.timeInMillis).toDouble() /
                 (1000.0 * 60.0 * 60.0)
             val method = runCatching {
                 CalculationMethod.valueOf(prefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
