@@ -34,6 +34,7 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 - Google Play subscription renewal, refunds, and server-side purchase-token verification must be validated before accepting production payments. Current client-side purchase handling is not a substitute for server verification.
 - FCM Android receiving and device-token registration are implemented, including stale-token cleanup on account changes. A trusted server-side sender is still required; no FCM service-account credential is embedded in the APK.
 - Hijri calendar dates are calculated estimates and may differ from local moon-sighting announcements. Prayer-time accuracy should be checked against local mosque timetables, especially for high-latitude locations and city timezone changes.
+- On Android 12+, exact prayer alarms may require the user to grant **Alarms & reminders** access in Settings. Without it, Android may delay prayer alerts.
 
 ---
 
