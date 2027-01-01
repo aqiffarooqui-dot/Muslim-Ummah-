@@ -211,7 +211,7 @@ object PlayBillingManager : PurchasesUpdatedListener {
             }
             val obfuscatedAccountId = MessageDigest.getInstance("SHA-256")
                 .digest(firebaseUid.toByteArray(Charsets.UTF_8))
-                .joinToString("") { byte -> "%02x".format(byte) }
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
             val billingFlowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(listOf(productDetailsParams))
