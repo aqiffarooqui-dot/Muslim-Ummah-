@@ -6,10 +6,10 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 
 ## Features
 
-- **Prayer Times & Countdown**: Astronomical calculation (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) with live second-by-second countdown. Supports Muslim World League, ISNA, Umm Al-Qura, Egyptian, and Karachi calculation methods with Shafi/Hanafi Asr juristic options.
+- **Prayer Times & Countdown**: Astronomical calculation (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) with live second-by-second countdown. Supports Karachi, Muslim World League, ISNA, Umm Al-Qura, Egyptian, Dubai, and Kuwait calculation methods with Shafi/Hanafi Asr juristic options.
 - **Qibla Compass**: Great-circle true-north bearing to Kaaba in Makkah with real-time sensor rotation, local geomagnetic declination correction, manual calibration offset, and haptic alignment feedback.
 - **Quran**: The Quran tab remains in navigation but currently displays **Coming Soon**. Quran reading, verse excerpts, and recitation controls are intentionally disabled until a complete, source-verified 6,236-ayah corpus and translations are ready.
-- **Digital Tasbih**: Tactile circular tap counter with vibration haptics, presets (*SubhanAllah*, *Alhamdulillah*, *Allahu Akbar*, etc.), lap tracking, and persistent Room log history.
+- **Digital Tasbih**: Tactile circular tap counter with vibration haptics, presets (*SubhanAllah*, *Alhamdulillah*, *Allahu Akbar*, etc.), lap tracking, a restored in-progress session, and Room history snapshots at completed targets or reset/switch events.
 - **Hisn al-Muslim (Duas & Azkar)**: Categorized daily supplications with Arabic, transliteration, English meaning, and references.
 - **99 Names of Allah**: Asma'ul Husna with meanings, transliterations, and spiritual reflection notes.
 - **Islamic Calendar & Fasting**: Hijri date converter, Islamic holidays timeline, and Sunnah fasting guide.
@@ -25,6 +25,14 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
   - Ramadan & Qada Prayer Tracker (fasting logs and missed prayer tallies)
   - Custom Dhikr routines and Tasbih history
   - Expanded Ruqyah audio and Dua commentary (Coming Soon)
+
+---
+
+## Beta / Early Access status
+
+This project is currently in **Beta / Early Access**. Features and device-specific behaviour may still change, and bugs or notification delays may occur. Quran reading and Quran reminders are intentionally disabled and shown as Coming Soon; Quran content remains in the project but is not exposed as an active feature. Prayer alerts depend on Android notification and exact-alarm permissions, battery/background restrictions, the selected city and calculation method. Hijri dates are estimates and should be checked against local moon-sighting announcements.
+
+A successful CI debug build is not a signed release. A distributable signed APK is produced only when all four GitHub Actions secrets are configured: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. Firebase rules and the optional Apps Script notification relay also require project-owner deployment/configuration before their server-side features can be treated as live.
 
 ---
 
@@ -80,13 +88,14 @@ create("debugConfig") {
 
 ### 3. GitHub Actions Automated Builds
 The CI workflow is configured in `.github/workflows/android.yml`:
-- **Triggers**: On every `push` to `main`/`master`, `pull_request`, or manual `workflow_dispatch`.
+- **Triggers**: On every push to `main` or `fix/muslim-ummah-audit-2026-10`, pull requests targeting `main`, version tags matching `v*`, or manual `workflow_dispatch`.
 - **Steps**:
   1. Sets up JDK 17 (Temurin).
   2. Restores `debug.keystore` from base64.
   3. Executes unit tests (`./gradlew testDebugUnitTest`).
   4. Compiles the debug APK (`./gradlew assembleDebug`).
-  5. Uploads the debug APK as a downloadable GitHub Action Artifact (`Muslim-Ummah-Debug-APK`).
+  5. Verifies the APK archive, signature, and application ID, then uploads the debug APK as `Muslim-Ummah-Debug-APK`.
+  6. Builds and uploads a signed release APK only when all release-signing secrets are present. Publishing to GitHub Releases is restricted to version tags or manual workflow dispatch.
 
 ---
 
@@ -106,4 +115,4 @@ When you are ready to produce a signed release APK or Google Play bundle:
    - `KEY_ALIAS`: `upload`
    - `KEY_PASSWORD`: Key password
 
-Once these secrets are added, the GitHub Actions workflow will automatically build, sign, and upload the `MuslimPro-Release-APK` artifact on every push.
+Once these secrets are added, the workflow can build and upload the signed `Muslim-Ummah-Release-APK` artifact. A release is not considered ready until the signed APK is verified and tested on a device.
