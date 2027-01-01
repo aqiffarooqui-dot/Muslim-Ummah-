@@ -348,27 +348,26 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(18.dp))
         }
 
-        // Quran & Reciters
+        // Quran audio controls remain visible as a clear Coming Soon status,
+        // but cannot launch incomplete recitation flows while the Quran tab is disabled.
         item {
             SettingsCategoryHeader(title = "Quran & Audio Recitation", icon = Icons.Default.RecordVoiceOver)
             Spacer(modifier = Modifier.height(10.dp))
-
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 border = CardDefaults.outlinedCardBorder()
             ) {
-                Column {
-                    SettingsRowItem(
-                        title = "Quran Reciter",
-                        subtitle = uiState.selectedReciter,
-                        icon = Icons.Default.Mic,
-                        onClick = { showReciterDialog = true }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Quran recitation", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Coming Soon — reciter audio and the complete verified Quran experience are being prepared.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-
             Spacer(modifier = Modifier.height(18.dp))
         }
 
