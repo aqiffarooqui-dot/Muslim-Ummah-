@@ -94,7 +94,7 @@ class BootReceiver : BroadcastReceiver() {
             )
             PrayerNotificationManager.scheduleDailyReminders(
                 context,
-                prefs.getBoolean("daily_quran_reminder_enabled", true),
+                false,
                 prefs.getBoolean("daily_hadith_reminder_enabled", true),
                 prefs.getBoolean("daily_dua_reminder_enabled", true)
             )
