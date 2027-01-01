@@ -69,7 +69,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun `subscription pricing contains exactly the 4 approved plans`() {
-        val plans = SubscriptionPricingManager.plansState.value
+        val plans = SubscriptionPricingMath.defaultConfigs
         assertEquals(4, plans.size)
         val planIds = plans.map { it.id }
         assertTrue(planIds.contains("plan_7_days"))
@@ -86,7 +86,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun `pricing calculator generates proportional suggestions for approved plans`() {
-        val suggestions = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", 49)
+        val suggestions = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", 49)
         assertEquals(4, suggestions.size)
         assertEquals(49, suggestions["plan_7_days"])
         assertTrue((suggestions["plan_1_month"] ?: 0) in 100..200)
@@ -97,10 +97,10 @@ class ExampleRobolectricTest {
 
     @Test
     fun `pricing calculator handles invalid base prices gracefully`() {
-        val invalidZero = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", 0)
+        val invalidZero = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", 0)
         assertTrue(invalidZero.isEmpty())
 
-        val invalidNegative = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", -50)
+        val invalidNegative = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", -50)
         assertTrue(invalidNegative.isEmpty())
     }
 
