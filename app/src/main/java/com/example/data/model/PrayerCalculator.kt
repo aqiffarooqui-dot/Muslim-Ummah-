@@ -101,7 +101,8 @@ object PrayerCalculator {
         longitude: Double,
         timezoneOffsetHours: Double,
         method: CalculationMethod = CalculationMethod.KARACHI,
-        juristic: JuristicMethod = JuristicMethod.HANAFI
+        juristic: JuristicMethod = JuristicMethod.HANAFI,
+        nowMillis: Long = System.currentTimeMillis()
     ): DailyPrayerTimes {
         val year = calendar.get(Calendar.YEAR)
         val month = calendar.get(Calendar.MONTH) + 1
@@ -183,7 +184,6 @@ object PrayerCalculator {
         val maghribPt = toPrayerTime("Maghrib", "المغرب", maghrib)
         val ishaPt = toPrayerTime("Isha", "العشاء", isha)
 
-        val nowMillis = System.currentTimeMillis()
         val allTimes = listOf(fajrPt, sunrisePt, dhuhrPt, asrPt, maghribPt, ishaPt)
 
         // Sunrise is a boundary for Fajr, not one of the five daily salah times.
