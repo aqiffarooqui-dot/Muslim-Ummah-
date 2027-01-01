@@ -155,12 +155,6 @@ function verifyPurchase_(input) {
 
   const user = verifyFirebaseUser_(idToken);
   const accessToken = getServiceAccessToken_();
-  const claimedBy = findPurchaseTokenOwner_(accessToken, purchaseToken);
-  const expectedPath = "projects/" + PROJECT_ID + "/databases/(default)/documents/users/" + user.uid;
-  if (claimedBy && claimedBy !== expectedPath) {
-    throw new Error("This Google Play purchase token is already linked to another Muslim Ummah account.");
-  }
-
   const url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
     "com.aistudio.muslimpro.mupv/purchases/subscriptionsv2/tokens/" + encodeURIComponent(purchaseToken);
   const response = UrlFetchApp.fetch(url, {
@@ -193,6 +187,17 @@ function verifyPurchase_(input) {
     throw new Error("Google Play reports this subscription has expired.");
   }
 
+  // Serialize token ownership checks and entitlement writes so the same
+  // purchase token cannot be claimed concurrently by two Firebase accounts.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("Purchase verification is busy; please retry.");
+  try {
+    const claimedBy = findPurchaseTokenOwner_(accessToken, purchaseToken);
+    const expectedPath = "projects/" + PROJECT_ID + "/databases/(default)/documents/users/" + user.uid;
+    if (claimedBy && claimedBy !== expectedPath) {
+      throw new Error("This Google Play purchase token is already linked to another Muslim Ummah account.");
+    }
+
   const userFields = {
     isPremium: { booleanValue: true },
     planType: { stringValue: planName },
@@ -222,6 +227,9 @@ function verifyPurchase_(input) {
     purchaseProductId: { stringValue: productId },
     updatedAt: { timestampValue: new Date().toISOString() }
   });
+  } finally {
+    lock.releaseLock();
+  }
 
   return {
     success: true,
