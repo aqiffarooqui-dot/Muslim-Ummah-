@@ -243,6 +243,7 @@ fun PaywallModal(
             ) {
                 TextButton(
                     onClick = onRestorePurchases,
+                    enabled = verificationCheckComplete && purchaseVerificationReady,
                     modifier = Modifier.testTag("restore_purchases_btn")
                 ) {
                     Icon(
