@@ -151,7 +151,7 @@ fun MainAppScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            val primaryScreens = listOf(Screen.Home, Screen.Hadith, Screen.Prayer, Screen.More)
+            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.More)
             NavigationBar(
                 modifier = Modifier
                     .testTag("bottom_nav_bar")
