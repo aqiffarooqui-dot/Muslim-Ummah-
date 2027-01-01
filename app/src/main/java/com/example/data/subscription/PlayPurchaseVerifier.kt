@@ -23,8 +23,24 @@ data class VerifiedPlayPurchase(
  */
 object PlayPurchaseVerifier {
 
-    suspend fun isConfigured(): Boolean {
-        return FcmPushGateway.loadRelayUrl().getOrNull()?.isNotBlank() == true
+    suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            val relayUrl = FcmPushGateway.loadRelayUrl().getOrNull()
+                ?: return@withContext false
+            connection = (URL(relayUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            if (connection.responseCode !in 200..299) return@withContext false
+            val responseText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            JSONObject(responseText).optBoolean("purchaseVerificationEnabled", false)
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     suspend fun verifyPurchase(
