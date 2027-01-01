@@ -239,6 +239,25 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `high latitude Fajr and Isha use night portion when twilight angle is unavailable`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+        }
+        val times = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 60.0,
+            longitude = 10.0,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = 0L
+        )
+        assertTrue("Fajr must remain before sunrise", times.fajr.timeMillis < times.sunrise.timeMillis)
+        assertTrue("Isha must remain after sunset", times.isha.timeMillis > times.maghrib.timeMillis)
+        assertTrue(times.allList.all { it.timeString.isNotBlank() })
+    }
+
+    @Test
     fun `prayer transition skips sunrise and rolls to next day Fajr`() {
         val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear()
