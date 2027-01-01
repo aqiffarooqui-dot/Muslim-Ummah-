@@ -56,6 +56,7 @@ fun PaywallModal(
     }
 
     val selectedPlan = availablePlans.find { it.id == selectedPlanId } ?: availablePlans.firstOrNull()
+    val selectedPlayProduct = selectedPlan?.googlePlayProductId?.let { playProducts[it] }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -178,7 +179,8 @@ fun PaywallModal(
                         onSubscribe(activity, selectedPlan.id)
                     }
                 },
-                enabled = !isPurchasing && selectedPlan != null,
+                enabled = !isPurchasing && selectedPlan != null &&
+                    selectedPlayProduct != null && billingState is BillingConnectionState.Connected,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -193,9 +195,7 @@ fun PaywallModal(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    val displayPrice = selectedPlan?.let { plan ->
-                        plan.googlePlayProductId?.let { playProducts[it]?.formattedPrice } ?: plan.formattedPrice
-                    } ?: "₹129"
+                    val displayPrice = selectedPlayProduct?.formattedPrice ?: "Price unavailable"
 
                     Text(
                         text = "Subscribe via Google Play • $displayPrice",
@@ -344,7 +344,7 @@ private fun PlanSelectionCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = playPrice ?: plan.formattedPrice,
+                text = playPrice ?: "Price unavailable",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = EmeraldPrimary
