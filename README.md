@@ -32,7 +32,7 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 - Hadith collection metadata exists, but the full source-verified corpus, exact numbering, grades, and all translations still require import and verification. Records without verified grades/references are labelled unverified.
 - The local Islamic AI engine is retrieval/preset based; a live generative AI connection is not configured by this README. Preset citations are suppressed until source verification is available.
 - Google Play purchase tokens are verified through the optional Apps Script relay before Premium is granted. Checkout remains disabled until the relay is configured and explicitly enabled; renewal, refunds, and restore flows still need Play Console setup and end-to-end testing.
-- FCM Android receiving and device-token registration are implemented, including stale-token cleanup on account changes. A trusted server-side sender is still required; no FCM service-account credential is embedded in the APK.
+- FCM Android receiving and device-token registration are implemented, including stale-token cleanup on account changes. The free Apps Script server-side sender is included under `apps-script/` but must be deployed and configured by the project owner; no FCM service-account credential is embedded in the APK.
 - Hijri calendar dates are calculated estimates and may differ from local moon-sighting announcements. Prayer-time accuracy should be checked against local mosque timetables, especially for high-latitude locations and city timezone changes.
 - On Android 12+, exact prayer alarms may require the user to grant **Alarms & reminders** access in Settings. Without it, Android may delay prayer alerts.
 
