@@ -10,6 +10,9 @@ import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.*
+import com.example.data.feature.AppFeature
+import com.example.data.feature.FeatureControlManager
+import com.example.data.feature.FeatureStatus
 import com.example.data.model.*
 import com.example.data.subscription.PremiumEntitlement
 import com.example.data.subscription.SubscriptionManager
@@ -113,6 +116,7 @@ data class MuslimUiState(
     // Admin management UI state
     val adminUserSearchQuery: String = "",
     val adminFilterPlan: String = "All",
+    val appFeatures: List<AppFeature> = FeatureControlManager.features.value,
     val statusMessage: String? = null
 )
 
@@ -319,11 +323,23 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        FeatureControlManager.startListening()
+        viewModelScope.launch {
+            FeatureControlManager.features.collect { features -> _uiState.update { it.copy(appFeatures = features) } }
+        }
+
         recalculatePrayerTimes()
         recalculateQibla()
         startLiveTimer()
         observePrayerTracker()
         observeCompass()
+    }
+
+    fun updateFeatureStatus(featureId: String, status: FeatureStatus) {
+        FeatureControlManager.publish(featureId, status) { result ->
+            result.onFailure { error -> _uiState.update { it.copy(statusMessage = error.message ?: "Could not update feature status") } }
+                .onSuccess { _uiState.update { it.copy(statusMessage = "Feature status updated") } }
+        }
     }
 
     private fun checkAndUpdateUserStatus(user: AppUser?) {
@@ -344,14 +360,14 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 currentUser = user,
-                isAdmin = user.role == "ADMIN",
+                isAdmin = user.email.equals(FeatureControlManager.OWNER_EMAIL, ignoreCase = true) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isEmailVerified == true,
                 isPremium = user.isPremium
             )
         }
 
         viewModelScope.launch {
             val serverUser = FirebaseSyncManager.applyServerUserProfile(user)
-            val isAdmin = serverUser.role == "ADMIN"
+            val isAdmin = serverUser.email.equals(FeatureControlManager.OWNER_EMAIL, ignoreCase = true) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val isPremium = serverUser.isPremium
 
             SubscriptionManager.updateEntitlementForUser(serverUser.email, isPremium, serverUser.planType, serverUser.expiresAt)
