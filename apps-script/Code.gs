@@ -112,7 +112,7 @@ function verifyAdmin_(idToken) {
   if (code < 200 || code >= 300) throw new Error("Firebase ID token verification failed.");
   const result = JSON.parse(response.getContentText());
   const user = result.users && result.users[0];
-  if (!user || user.email !== "aqiffarooqui@gmail.com" || user.emailVerified !== true) {
+  if (!user || String(user.email || "").toLowerCase() !== "aqiffarooqui@gmail.com" || user.emailVerified !== true) {
     throw new Error("Only the verified Muslim Ummah administrator may send announcements.");
   }
   return { uid: user.localId, email: user.email };
