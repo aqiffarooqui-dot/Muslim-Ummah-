@@ -205,16 +205,53 @@ object PrayerCalculator {
         val nextPt: PrayerTime
         val currentPt: PrayerTime
         if (nextIndex == -1) {
-            // After Isha, the next salah is tomorrow's Fajr.
+            // After Isha, calculate tomorrow's Fajr with tomorrow's timezone offset.
+            // A fixed +24h is wrong on daylight-saving transition nights.
             currentPt = salahTimes.last().copy(isCurrent = true)
-            nextPt = fajrPt.copy(timeMillis = fajrPt.timeMillis + 24L * 60L * 60L * 1000L, isNext = true)
+            val tomorrowCalendar = (calendar.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+            val tomorrowOffset = timezoneOffsetAtLocalNoon(tomorrowCalendar)
+            val tomorrowNoonMillis = (tomorrowCalendar.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val tomorrowTimes = calculateTimes(
+                tomorrowCalendar,
+                latitude,
+                longitude,
+                tomorrowOffset,
+                method,
+                juristic,
+                tomorrowNoonMillis
+            )
+            nextPt = tomorrowTimes.fajr.copy(isNext = true)
         } else {
             nextPt = salahTimes[nextIndex].copy(isNext = true)
             currentPt = if (nextIndex == 0) {
-                salahTimes.last().copy(
-                    timeMillis = salahTimes.last().timeMillis - 24L * 60L * 60L * 1000L,
-                    isCurrent = true
+                // Before today's Fajr, the previous prayer is yesterday's Isha.
+                val yesterdayCalendar = (calendar.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_MONTH, -1)
+                }
+                val yesterdayOffset = timezoneOffsetAtLocalNoon(yesterdayCalendar)
+                val yesterdayNoonMillis = (yesterdayCalendar.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val yesterdayTimes = calculateTimes(
+                    yesterdayCalendar,
+                    latitude,
+                    longitude,
+                    yesterdayOffset,
+                    method,
+                    juristic,
+                    yesterdayNoonMillis
                 )
+                yesterdayTimes.isha.copy(isCurrent = true)
             } else {
                 salahTimes[nextIndex - 1].copy(isCurrent = true)
             }
@@ -252,6 +289,16 @@ object PrayerCalculator {
         val a = floor(y / 100.0)
         val b = 2 - a + floor(a / 4.0)
         return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5
+    }
+
+    private fun timezoneOffsetAtLocalNoon(calendar: Calendar): Double {
+        val noon = (calendar.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return noon.timeZone.getOffset(noon.timeInMillis).toDouble() / (1000.0 * 60.0 * 60.0)
     }
 
     private fun calculateHourAngle(alpha: Double, latitude: Double, declination: Double): Double {
