@@ -127,9 +127,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ),
             PremiumFeatureItem(
                 id = "multiple_reciters",
-                title = "5 Elite Quran Reciters & Offline Audio",
-                description = "Download and stream Mishary Alafasy, Abdul Basit, As-Sudais, Ash-Shuraim, and Al-Ghamdi in studio high-bitrate.",
-                iconName = "RecordVoiceOver"
+                title = "Quran Reciters & Offline Audio (Coming Soon)",
+                description = "Planned after the complete, verified Quran experience is ready.",
+                iconName = "RecordVoiceOver",
+                status = "COMING_SOON"
             ),
             PremiumFeatureItem(
                 id = "adhan_voices",
