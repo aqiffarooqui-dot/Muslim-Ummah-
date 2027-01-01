@@ -450,6 +450,16 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `qibla distance remains finite near antipodal coordinates`() {
+        val distance = QiblaCalculator.calculateDistanceToKaabaKm(
+            -QiblaCalculator.KAABA_LATITUDE,
+            QiblaCalculator.KAABA_LONGITUDE + 180.0
+        )
+        assertTrue(distance.isFinite())
+        assertTrue(distance in 20_000.0..20_100.0)
+    }
+
+    @Test
     fun `hijri calendar helper returns valid year and month`() {
         val hijriDate = HijriCalendarHelper.getHijriDate()
         assertTrue(hijriDate.year >= 1445)
