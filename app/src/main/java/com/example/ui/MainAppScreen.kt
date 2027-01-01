@@ -141,7 +141,8 @@ fun MainAppScreen(
     // System Back Handler
     BackHandler(enabled = currentScreen != Screen.Home) {
         currentScreen = when (currentScreen) {
-            Screen.AiAssistant, Screen.MyJourney, Screen.Tasbih, Screen.Duas, Screen.NamesOfAllah, Screen.Calendar, Screen.Settings, Screen.Admin, Screen.AdminAnnouncements, Screen.FastingQada -> Screen.More
+            Screen.AdminAnnouncements -> Screen.Admin
+            Screen.AiAssistant, Screen.MyJourney, Screen.Tasbih, Screen.Duas, Screen.NamesOfAllah, Screen.Calendar, Screen.Settings, Screen.Admin, Screen.FastingQada -> Screen.More
             Screen.Qibla -> Screen.Prayer
             else -> Screen.Home
         }
