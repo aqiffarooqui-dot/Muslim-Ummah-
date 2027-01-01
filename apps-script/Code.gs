@@ -258,6 +258,10 @@ function setupSubscriptionSyncTrigger() {
 }
 
 function syncAllSubscriptions() {
+  if (PropertiesService.getScriptProperties().getProperty("PLAY_PURCHASE_VERIFICATION_ENABLED") !== "true") {
+    console.log("Subscription sync skipped: Play purchase verification is not enabled.");
+    return { checked: 0, updated: 0, errors: 0, skipped: true };
+  }
   const accessToken = getServiceAccessToken_();
   const docs = listPremiumUserDocuments_(accessToken);
   let updated = 0;
