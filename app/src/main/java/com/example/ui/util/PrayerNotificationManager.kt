@@ -28,11 +28,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         val reminderType = intent.getStringExtra("REMINDER_TYPE") ?: "ADHAN"
 
         if (reminderType == "DAILY_QURAN") {
-            PrayerNotificationManager.showDailyReminder(
-                context,
-                "Quran Reminder",
-                "Have you recited your daily portion of the Holy Quran today? 'Indeed, this Quran guides to that which is most suitable.'"
-            )
+            // Quran reminders are intentionally disabled while the Quran feature is Coming Soon.
+            return
         } else if (reminderType == "DAILY_HADITH") {
             PrayerNotificationManager.showDailyReminder(
                 context,
