@@ -103,7 +103,8 @@ object PrayerCalculator {
         timezoneOffsetHours: Double,
         method: CalculationMethod = CalculationMethod.KARACHI,
         juristic: JuristicMethod = JuristicMethod.HANAFI,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        timezoneId: String? = calendar.timeZone.id.takeIf { it != "UTC" && it != "GMT" }
     ): DailyPrayerTimes {
         val year = calendar.get(Calendar.YEAR)
         val month = calendar.get(Calendar.MONTH) + 1
@@ -178,7 +179,16 @@ object PrayerCalculator {
             val totalSeconds = (hourFraction * 3600).roundToInt()
             val hours = (totalSeconds / 3600) % 24
             val minutes = (totalSeconds % 3600) / 60
-            val millis = cityMidnightUtcMillis + (hours * 3600L + minutes * 60L) * 1000L
+            // Resolve each prayer against the selected city's zone rules. A DST
+            // transition can occur during the prayer day, so one daily offset is
+            // not sufficient (London's 2026 spring transition is a real example).
+            val millis = timezoneId?.let { zone ->
+                java.time.LocalDate.of(year, month, day)
+                    .atTime(hours, minutes)
+                    .atZone(java.time.ZoneId.of(zone))
+                    .toInstant()
+                    .toEpochMilli()
+            } ?: (cityMidnightUtcMillis + (hours * 3600L + minutes * 60L) * 1000L)
             val hour12 = if (hours % 12 == 0) 12 else hours % 12
             val formatted = String.format(
                 Locale.US,
@@ -225,7 +235,8 @@ object PrayerCalculator {
                 tomorrowOffset,
                 method,
                 juristic,
-                tomorrowNoonMillis
+                tomorrowNoonMillis,
+                timezoneId
             )
             nextPt = tomorrowTimes.fajr.copy(isNext = true)
         } else {
@@ -249,7 +260,8 @@ object PrayerCalculator {
                     yesterdayOffset,
                     method,
                     juristic,
-                    yesterdayNoonMillis
+                    yesterdayNoonMillis,
+                    timezoneId
                 )
                 yesterdayTimes.isha.copy(isCurrent = true)
             } else {
