@@ -4,9 +4,9 @@ This branch contains code changes only. The steps below require project-owner ac
 
 ## Firebase
 
-- [ ] Add GitHub Actions secret `FIREBASE_SERVICE_ACCOUNT_MUSLIM_UMMAH` with a service-account JSON authorized for the `muslim-ummah-d970c` project.
-- [ ] Merge the reviewed PR to `main` or manually run the Firebase rules workflow.
+- [ ] Publish the reviewed `firestore.rules` to the `muslim-ummah-d970c` project. The existing `muslim-ummah-main` secrets do not currently include a Firebase service-account credential, so CI cannot deploy rules automatically; use Firebase Console → Firestore Database → Rules, or add a dedicated deploy credential later only with owner approval.
 - [ ] Confirm Firestore rules deploy successfully. Do not rely on the repository copy alone.
+- [ ] Add the release APK signing certificate SHA-1 to Firebase Project Settings for Android package `com.aistudio.muslimpro.mupv`, then download and replace `app/google-services.json` so Google Sign-In is registered for the actual release key.
 - [ ] Confirm the verified admin account `aqiffarooqui@gmail.com` can open Admin and publish announcements.
 - [ ] Confirm ordinary users cannot edit `role`, `isPremium`, `planType`, `expiresAt`, or purchase-token fields.
 
@@ -35,8 +35,10 @@ Follow [apps-script/README.md](apps-script/README.md).
 - [ ] Verify Android 13+ notification permission and Android 12+ Alarms & reminders access on physical devices.
 - [ ] Test prayer times across calculation methods, Hanafi/Shafi Asr, city timezones, DST boundaries, and high-latitude fallback against trusted local timetables.
 - [ ] Test Qibla compass calibration and sensor behavior on devices with and without a rotation-vector sensor.
-- [ ] Configure release signing secrets in GitHub Actions and verify the signed APK.
+- [ ] Build the signed APK using `.github/workflows/build-official-muslim-ummah.yml` in `aqiffarooqui-dot/muslim-ummah-main`; it checks out this repository as the only app source and uses only that repository's existing Android signing secrets.
+- [ ] Verify the signed APK package, version, SHA-1/SHA-256, and release asset before distribution.
 - [ ] Confirm app upgrade/signature compatibility before publishing a release.
+- [ ] Confirm `update.json` is published after each release. OTA checks can download the APK, but Android still requires the user to approve installation.
 
 ## Current limitations
 
