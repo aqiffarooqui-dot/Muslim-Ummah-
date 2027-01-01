@@ -351,7 +351,7 @@ fun SettingsScreen(
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Daily Hadith Reminder",
-                        subtitle = "Prophetic wisdom from Kutub al-Sittah",
+                        subtitle = "A short daily reminder with a cited source.",
                         checked = dailyHadithReminder,
                         onCheckedChange = { dailyHadithReminder = it; onSetDailyReminders(dailyQuranReminder, it, dailyDuaReminder) }
                     )
