@@ -69,7 +69,7 @@ object AppUpdateManager {
                     val notes = buildList {
                         if (notesJson != null) {
                             for (index in 0 until notesJson.length()) {
-                                notesJson.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                                notesJson.optString(index).takeIf { it.isNotBlank() }?.let { add(it) }
                             }
                         }
                     }
