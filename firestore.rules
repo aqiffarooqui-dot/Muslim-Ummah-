@@ -23,9 +23,10 @@ service cloud.firestore {
     // User profile documents
     match /users/{userId} {
       // Normal users can create their own profile as standard free user only
-      allow create: if isOwner(userId)
-        && request.resource.data.role == 'USER'
-        && request.resource.data.isPremium == false;
+      allow create: if isAdmin()
+        || (isOwner(userId)
+          && request.resource.data.role == 'USER'
+          && request.resource.data.isPremium == false);
 
       // Normal users can update their profile (e.g. name, photo), but cannot touch role, isPremium, or planType
       allow update: if (isOwner(userId)
