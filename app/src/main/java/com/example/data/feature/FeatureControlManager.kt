@@ -19,6 +19,7 @@ object FeatureControlManager {
     const val OWNER_EMAIL = "aqiffarooqui@gmail.com"
     private val firestore by lazy { FirebaseFirestore.getInstance() }
     private val defaults = listOf(
+        AppFeature("home", "Home Dashboard", "Main dashboard, daily inspiration and prayer overview", FeatureStatus.ENABLED),
         AppFeature("prayer_times", "Prayer Times", "Daily prayer schedule and countdown", FeatureStatus.ENABLED),
         AppFeature("qibla", "Qibla Compass", "Direction to the Kaaba", FeatureStatus.ENABLED),
         AppFeature("hadith", "Hadith Library", "Selected Hadith collection", FeatureStatus.ENABLED),
@@ -32,6 +33,7 @@ object FeatureControlManager {
         AppFeature("journey", "My Journey", "Personal worship dashboard", FeatureStatus.ENABLED),
         AppFeature("ai", "Muslim Ummah AI", "Source-reviewed Islamic learning assistant", FeatureStatus.COMING_SOON),
         AppFeature("subscriptions", "Premium Plans", "Subscription and premium entitlements", FeatureStatus.ENABLED),
+        AppFeature("settings", "Settings & Account", "Account preferences, themes and app settings", FeatureStatus.ENABLED),
         AppFeature("announcements", "Announcements", "App-wide notices", FeatureStatus.ENABLED)
     )
     private val _features = MutableStateFlow(defaults)
