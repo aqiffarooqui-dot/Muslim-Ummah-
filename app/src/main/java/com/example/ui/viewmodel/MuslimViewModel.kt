@@ -892,7 +892,13 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ?.takeIf { it.isNotBlank() }
             ?.let { java.util.TimeZone.getTimeZone(it) }
             ?: java.util.TimeZone.getTimeZone(fixedOffsetZone)
-        val effectiveOffsetHours = cityTimeZone.getOffset(System.currentTimeMillis()).toDouble() /
+        val prayerDayNoon = (cityCalendar.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val effectiveOffsetHours = cityTimeZone.getOffset(prayerDayNoon.timeInMillis).toDouble() /
             (1000.0 * 60.0 * 60.0)
         val cityCalendar = Calendar.getInstance(cityTimeZone)
         val cityDateKey = String.format(
