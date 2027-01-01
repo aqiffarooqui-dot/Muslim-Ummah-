@@ -2,10 +2,10 @@ name: Android CI / CD - Build APK
 
 on:
   push:
-    branches: [ '**' ]
+    branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ '**' ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
