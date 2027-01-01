@@ -947,6 +947,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun recalculateQibla() {
         val city = _uiState.value.selectedCity
+        compassManager.setLocation(city.latitude, city.longitude)
         val direction = QiblaCalculator.calculateQiblaDirection(city.latitude, city.longitude)
         val distance = QiblaCalculator.calculateDistanceToKaabaKm(city.latitude, city.longitude)
         _uiState.update {
