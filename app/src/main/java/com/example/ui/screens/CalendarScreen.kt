@@ -27,6 +27,7 @@ import com.example.ui.viewmodel.MuslimUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun CalendarScreen(
@@ -34,8 +35,22 @@ fun CalendarScreen(
     modifier: Modifier = Modifier
 ) {
     val hijriDate = uiState.currentHijriDate
-    val gregorianFormatted = remember(hijriDate) {
-        SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
+    val cityTimeZone = remember(uiState.selectedCity) {
+        val city = uiState.selectedCity
+        city.timezoneId?.takeIf { it.isNotBlank() }?.let(TimeZone::getTimeZone)
+            ?: run {
+                val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
+                val sign = if (offsetMinutes >= 0) "+" else "-"
+                val absoluteOffset = kotlin.math.abs(offsetMinutes)
+                TimeZone.getTimeZone(
+                    String.format(Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60)
+                )
+            }
+    }
+    val gregorianFormatted = remember(hijriDate, uiState.prayerTimes?.date, cityTimeZone.id) {
+        SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).apply {
+            timeZone = cityTimeZone
+        }.format(uiState.prayerTimes?.date ?: Date())
     }
 
     LazyColumn(
