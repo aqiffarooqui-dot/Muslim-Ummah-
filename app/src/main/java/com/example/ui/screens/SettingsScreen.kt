@@ -65,7 +65,7 @@ fun SettingsScreen(
         context.getSharedPreferences("muslim_ummah_prayer", android.content.Context.MODE_PRIVATE)
     }
     var prayerNotifsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("prayer_notifications_enabled", true)) }
-    var dailyQuranReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_quran_reminder_enabled", true)) }
+    var dailyQuranReminder by remember { mutableStateOf(false) }
     var dailyHadithReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_hadith_reminder_enabled", true)) }
     var dailyDuaReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_dua_reminder_enabled", true)) }
     var tahajjudReminder by remember { mutableStateOf(notificationPrefs.getBoolean("tahajjud_reminder_enabled", false)) }
@@ -316,9 +316,10 @@ fun SettingsScreen(
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Daily Quran Ayah Reminder",
-                        subtitle = "Daily inspiration verse morning reminder",
-                        checked = dailyQuranReminder,
-                        onCheckedChange = { dailyQuranReminder = it; onSetDailyReminders(it, dailyHadithReminder, dailyDuaReminder) }
+                        subtitle = "Coming Soon — Quran content is being verified.",
+                        checked = false,
+                        onCheckedChange = {},
+                        enabled = false
                     )
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
@@ -831,7 +832,8 @@ private fun NotificationToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -842,6 +844,6 @@ private fun NotificationToggleRow(
             Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
