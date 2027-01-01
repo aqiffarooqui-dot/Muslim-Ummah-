@@ -420,6 +420,18 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `qibla calculation handles Delhi and the Kaaba origin`() {
+        val delhiBearing = QiblaCalculator.calculateQiblaDirection(28.6139, 77.2090)
+        assertTrue(delhiBearing in 265.5..267.7)
+
+        val atKaaba = QiblaCalculator.calculateQiblaDirection(
+            QiblaCalculator.KAABA_LATITUDE,
+            QiblaCalculator.KAABA_LONGITUDE
+        )
+        assertTrue(atKaaba < 0.001 || atKaaba > 359.999)
+    }
+
+    @Test
     fun `qibla calculation gives correct bearing for London`() {
         val bearing = QiblaCalculator.calculateQiblaDirection(51.5074, -0.1278)
         assertTrue(bearing in 115.0..122.0)
