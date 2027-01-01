@@ -85,7 +85,7 @@ function doPost(e) {
         } else {
           failed++;
           const text = response.getContentText() || "";
-          if (code === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
+          if (/UNREGISTERED/.test(text)) {
             deleteTokenDocument_(accessToken, tokenDocs[i + index].doc.name);
           }
           console.warn("FCM send failed (" + code + "): " + text.slice(0, 500));
