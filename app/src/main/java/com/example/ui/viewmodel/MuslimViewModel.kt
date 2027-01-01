@@ -817,7 +817,9 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 val qibla = _uiState.value.qiblaDirection
                 var diff = abs(azimuth - qibla.toFloat())
                 if (diff > 180f) diff = 360f - diff
-                val aligned = diff <= 4.0f
+                // Never report alignment from the initial zero-degree placeholder
+                // when the device has no usable compass sensor.
+                val aligned = _uiState.value.isSensorAvailable && diff <= 4.0f
 
                 if (aligned && !_uiState.value.isQiblaAligned) {
                     vibrateGentle()
