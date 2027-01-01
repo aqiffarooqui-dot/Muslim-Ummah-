@@ -216,6 +216,8 @@ class ExampleRobolectricTest {
         assertNotNull(times.isha)
         assertEquals(6, times.allList.size)
         assertNotNull(times.nextPrayer)
+        assertTrue(times.nextPrayer.name in listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"))
+        assertTrue(times.nextPrayer.timeMillis > System.currentTimeMillis())
         assertTrue(times.timeRemainingMillis >= 0)
     }
 
