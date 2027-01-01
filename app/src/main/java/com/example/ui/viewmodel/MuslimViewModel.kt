@@ -835,7 +835,12 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             compassManager.isSensorAvailable.collect { available ->
-                _uiState.update { it.copy(isSensorAvailable = available) }
+                _uiState.update {
+                    it.copy(
+                        isSensorAvailable = available,
+                        isQiblaAligned = if (available) it.isQiblaAligned else false
+                    )
+                }
             }
         }
         viewModelScope.launch {
