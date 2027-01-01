@@ -20,6 +20,8 @@ import com.example.data.model.DailyPrayerTimes
 import com.example.data.model.JuristicMethod
 import com.example.data.model.PrayerCalculator
 import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -70,6 +72,19 @@ class BootReceiver : BroadcastReceiver() {
             val latitude = prefs.getFloat("city_latitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).latitude.toFloat()).toDouble()
             val longitude = prefs.getFloat("city_longitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).longitude.toFloat()).toDouble()
             val timezoneOffset = prefs.getFloat("city_timezone_offset", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).timezoneOffsetHours.toFloat()).toDouble()
+            val timezoneId = prefs.getString("city_timezone_id", savedCity?.timezoneId)
+            val offsetMinutes = (timezoneOffset * 60.0).toInt()
+            val sign = if (offsetMinutes >= 0) "+" else "-"
+            val absoluteOffset = kotlin.math.abs(offsetMinutes)
+            val fixedOffsetZone = String.format(
+                Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60
+            )
+            val cityTimeZone = timezoneId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { TimeZone.getTimeZone(it) }
+                ?: TimeZone.getTimeZone(fixedOffsetZone)
+            val effectiveTimezoneOffset = cityTimeZone.getOffset(System.currentTimeMillis()).toDouble() /
+                (1000.0 * 60.0 * 60.0)
             val method = runCatching {
                 CalculationMethod.valueOf(prefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
             }.getOrDefault(CalculationMethod.KARACHI)
@@ -77,10 +92,10 @@ class BootReceiver : BroadcastReceiver() {
                 JuristicMethod.valueOf(prefs.getString("juristic_method", JuristicMethod.HANAFI.name) ?: JuristicMethod.HANAFI.name)
             }.getOrDefault(JuristicMethod.HANAFI)
             val times = PrayerCalculator.calculateTimes(
-                calendar = Calendar.getInstance(),
+                calendar = Calendar.getInstance(cityTimeZone),
                 latitude = latitude,
                 longitude = longitude,
-                timezoneOffsetHours = timezoneOffset,
+                timezoneOffsetHours = effectiveTimezoneOffset,
                 method = method,
                 juristic = juristic
             )
@@ -101,7 +116,7 @@ class BootReceiver : BroadcastReceiver() {
                 prefs.getBoolean("tahajjud_reminder_enabled", false),
                 latitude,
                 longitude,
-                timezoneOffset
+                effectiveTimezoneOffset
             )
         }
     }
