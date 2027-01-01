@@ -267,6 +267,44 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `previous Isha uses previous day daylight saving offset`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val yesterdayCalendar = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        val yesterday = PrayerCalculator.calculateTimes(
+            calendar = yesterdayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = yesterdayCalendar.timeInMillis
+        )
+        val todayCalendar = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 29, 12, 0, 0)
+        }
+        val today = PrayerCalculator.calculateTimes(
+            calendar = todayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 1.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = todayCalendar.timeInMillis
+        )
+        val beforeFajr = PrayerCalculator.calculateTimes(
+            calendar = todayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 1.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = today.fajr.timeMillis - 1L
+        )
+        assertEquals(yesterday.isha.timeMillis, beforeFajr.currentPrayer.timeMillis)
+    }
+
+    @Test
     fun `high latitude Fajr and Isha use night portion when twilight angle is unavailable`() {
         val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear()
