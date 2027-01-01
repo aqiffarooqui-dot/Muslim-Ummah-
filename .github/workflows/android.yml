@@ -76,7 +76,7 @@ jobs:
       - name: Upload Debug APK to GitHub Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MuslimPro-Debug-APK
+          name: Muslim-Ummah-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
@@ -113,7 +113,7 @@ jobs:
         if: steps.check_release.outputs.has_release_secrets == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: MuslimPro-Release-APK
+          name: Muslim-Ummah-Release-APK
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
 
