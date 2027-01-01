@@ -106,7 +106,7 @@ class CompassSensorManager(context: Context) : SensorEventListener {
                 SensorManager.getOrientation(rotationMatrix, orientationAngles)
                 val azimuthInRadians = orientationAngles[0]
                 val azimuthInDegrees = Math.toDegrees(azimuthInRadians.toDouble()).toFloat()
-                val normalizedAzimuth = (azimuthInDegrees + manualOffsetDegrees + 360f) % 360f
+                val normalizedAzimuth = (azimuthInDegrees + magneticDeclinationDegrees + manualOffsetDegrees + 360f) % 360f
                 updateSmoothAzimuth(normalizedAzimuth)
             }
         }
