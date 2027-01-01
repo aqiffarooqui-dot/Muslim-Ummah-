@@ -70,6 +70,19 @@ class MuslimUmmahMessagingService : FirebaseMessagingService() {
     }
 
     private fun createNotificationChannel() {
+        FcmNotificationChannel.ensure(this)
+    }
+
+    companion object {
+        private const val TAG = "MuslimUmmahFCM"
+        private const val CHANNEL_ID = FcmNotificationChannel.CHANNEL_ID
+    }
+}
+
+object FcmNotificationChannel {
+    const val CHANNEL_ID = "muslim_ummah_updates"
+
+    fun ensure(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -78,13 +91,8 @@ class MuslimUmmahMessagingService : FirebaseMessagingService() {
             ).apply {
                 description = "Announcements and important updates from Muslim Ummah"
             }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-    }
-
-    companion object {
-        private const val TAG = "MuslimUmmahFCM"
-        private const val CHANNEL_ID = "muslim_ummah_updates"
     }
 }
 
