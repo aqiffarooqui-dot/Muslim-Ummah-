@@ -73,7 +73,7 @@ object FcmPushGateway {
                 connection = (URL(relayUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15_000
-                    readTimeout = 45_000
+                    readTimeout = 120_000
                     doOutput = true
                     instanceFollowRedirects = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
