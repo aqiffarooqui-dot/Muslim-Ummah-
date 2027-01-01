@@ -527,7 +527,7 @@ fun AdminScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 val capabilities = listOf(
-                    Triple("Ad-Free Experience", "Premium removes supported in-app advertising placements.", "Available"),
+                    Triple("Advertising", "No ad placements are currently shown to free or Premium users.", "Available to All"),
                     Triple("Muslim Ummah AI Assistant", "Limited, source-aware assistance; unverified references are not presented as verified.", "Available · Limited"),
                     Triple("Quran Reading & Recitation", "Full verified Quran text, translations, Khatam tools, and reciter audio are being prepared.", "Coming Soon"),
                     Triple("Hadith Library", "Selected content is available; a complete verified Kutub al-Sittah corpus is not yet included.", "In Progress"),
