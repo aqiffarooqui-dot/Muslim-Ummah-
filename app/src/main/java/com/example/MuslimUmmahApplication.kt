@@ -21,8 +21,6 @@ class MuslimUmmahApplication : Application() {
             // Register FCM token whenever a user is signed in, including app relaunches.
             FirebaseAuth.getInstance().addAuthStateListener { auth ->
                 val uid = auth.currentUser?.uid
-                val prefs = getSharedPreferences("muslim_ummah_fcm_registration", MODE_PRIVATE)
-                val previousUid = prefs.getString("registered_uid", null)
                 if (uid == null) {
                     // Token cleanup must happen before FirebaseAuth.signOut(), while
                     // owner-only Firestore rules still authorize deleting this device's
