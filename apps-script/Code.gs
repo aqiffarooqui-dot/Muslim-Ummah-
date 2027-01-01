@@ -17,6 +17,9 @@ function doGet() {
 function doPost(e) {
   try {
     const input = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    if (input.action === "verify_purchase") {
+      return json_(verifyPurchase_(input));
+    }
     const idToken = String(input.idToken || "");
     const title = String(input.title || "").trim();
     const body = String(input.body || "").trim();
@@ -94,7 +97,7 @@ function doPost(e) {
   }
 }
 
-function verifyAdmin_(idToken) {
+function verifyFirebaseUser_(idToken) {
   const props = PropertiesService.getScriptProperties();
   const apiKey = props.getProperty("FIREBASE_WEB_API_KEY");
   if (!apiKey) throw new Error("FIREBASE_WEB_API_KEY is not configured in Script Properties.");
@@ -112,10 +115,159 @@ function verifyAdmin_(idToken) {
   if (code < 200 || code >= 300) throw new Error("Firebase ID token verification failed.");
   const result = JSON.parse(response.getContentText());
   const user = result.users && result.users[0];
-  if (!user || String(user.email || "").toLowerCase() !== "aqiffarooqui@gmail.com" || user.emailVerified !== true) {
+  if (!user || !user.localId || user.emailVerified !== true) {
+    throw new Error("A valid, verified Firebase account is required.");
+  }
+  return { uid: user.localId, email: user.email || "" };
+}
+
+function verifyAdmin_(idToken) {
+  const user = verifyFirebaseUser_(idToken);
+  if (String(user.email).toLowerCase() !== "aqiffarooqui@gmail.com") {
     throw new Error("Only the verified Muslim Ummah administrator may send announcements.");
   }
-  return { uid: user.localId, email: user.email };
+  return user;
+}
+
+function verifyPurchase_(input) {
+  const idToken = String(input.idToken || "");
+  const purchaseToken = String(input.purchaseToken || "");
+  const productId = String(input.productId || "");
+  if (!idToken || !purchaseToken || !productId) {
+    throw new Error("Missing Firebase ID token, purchase token, or product ID.");
+  }
+  if (purchaseToken.length > 4096) throw new Error("Invalid purchase token length.");
+
+  const plans = {
+    muslim_ummah_sub_7d: "7 Days",
+    muslim_ummah_sub_1m: "1 Month",
+    muslim_ummah_sub_3m: "3 Months",
+    muslim_ummah_sub_9m: "9 Months"
+  };
+  const planName = plans[productId];
+  if (!planName) throw new Error("Unrecognized Muslim Ummah subscription product.");
+
+  const user = verifyFirebaseUser_(idToken);
+  const accessToken = getServiceAccessToken_();
+  const claimedBy = findPurchaseTokenOwner_(accessToken, purchaseToken);
+  const expectedPath = "projects/" + PROJECT_ID + "/databases/(default)/documents/users/" + user.uid;
+  if (claimedBy && claimedBy !== expectedPath) {
+    throw new Error("This Google Play purchase token is already linked to another Muslim Ummah account.");
+  }
+
+  const url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
+    "com.aistudio.muslimpro.mupv/purchases/subscriptionsv2/tokens/" + encodeURIComponent(purchaseToken);
+  const response = UrlFetchApp.fetch(url, {
+    headers: { Authorization: "Bearer " + accessToken },
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+    throw new Error("Google Play could not verify this subscription purchase.");
+  }
+
+  const purchase = JSON.parse(response.getContentText());
+  const lineItems = purchase.lineItems || [];
+  const lineItem = lineItems.find(function(item) { return item.productId === productId; });
+  const state = String(purchase.subscriptionState || "");
+  const allowedStates = [
+    "SUBSCRIPTION_STATE_ACTIVE",
+    "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+    "SUBSCRIPTION_STATE_CANCELED"
+  ];
+  if (!lineItem || allowedStates.indexOf(state) < 0) {
+    throw new Error("Google Play reports this subscription is not currently entitled.");
+  }
+  const expiryMillis = Date.parse(lineItem.expiryTime || "");
+  if (!Number.isFinite(expiryMillis) || expiryMillis <= Date.now()) {
+    throw new Error("Google Play reports this subscription has expired.");
+  }
+
+  const userFields = {
+    isPremium: { booleanValue: true },
+    planType: { stringValue: planName },
+    expiresAt: { integerValue: String(expiryMillis) },
+    entitlementSource: { stringValue: "GOOGLE_PLAY" },
+    purchaseProductId: { stringValue: productId },
+    purchaseToken: { stringValue: purchaseToken },
+    subscriptionState: { stringValue: state },
+    updatedAt: { timestampValue: new Date().toISOString() }
+  };
+  patchFirestoreDocument_(accessToken, "users/" + user.uid, userFields);
+
+  const tier = {
+    "7 Days": "SEVEN_DAY",
+    "1 Month": "MONTHLY",
+    "3 Months": "QUARTERLY",
+    "9 Months": "NINE_MONTH"
+  }[planName];
+  patchFirestoreDocument_(accessToken, "entitlements/" + user.uid, {
+    userId: { stringValue: user.uid },
+    email: { stringValue: user.email },
+    tier: { stringValue: tier },
+    isActive: { booleanValue: true },
+    source: { stringValue: "GOOGLE_PLAY" },
+    planName: { stringValue: planName },
+    expiresAtMillis: { integerValue: String(expiryMillis) },
+    purchaseProductId: { stringValue: productId },
+    updatedAt: { timestampValue: new Date().toISOString() }
+  });
+
+  return {
+    success: true,
+    productId: productId,
+    planName: planName,
+    expiryTimeMillis: expiryMillis,
+    subscriptionState: state
+  };
+}
+
+function findPurchaseTokenOwner_(accessToken, purchaseToken) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
+    "/databases/(default)/documents:runQuery";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + accessToken },
+    payload: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "users" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: "purchaseToken" },
+            op: "EQUAL",
+            value: { stringValue: purchaseToken }
+          }
+        },
+        limit: 2
+      }
+    }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+    throw new Error("Could not check whether this purchase token is already linked.");
+  }
+  const rows = JSON.parse(response.getContentText());
+  const docs = rows.map(function(row) { return row.document; }).filter(Boolean);
+  if (docs.length > 1) throw new Error("Purchase token is linked to multiple accounts; contact support.");
+  return docs.length ? docs[0].name : "";
+}
+
+function patchFirestoreDocument_(accessToken, relativePath, fields) {
+  const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
+    "/databases/(default)/documents/" + relativePath;
+  const fieldPaths = Object.keys(fields).map(function(field) {
+    return "updateMask.fieldPaths=" + encodeURIComponent(field);
+  }).join("&");
+  const response = UrlFetchApp.fetch(base + "?" + fieldPaths, {
+    method: "patch",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + accessToken },
+    payload: JSON.stringify({ fields: fields }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+    throw new Error("Could not save the verified subscription entitlement to Firestore.");
+  }
 }
 
 function getServiceAccessToken_() {
@@ -130,7 +282,7 @@ function getServiceAccessToken_() {
   const header = base64Url_(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64Url_(JSON.stringify({
     iss: serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/androidpublisher",
     aud: "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600
