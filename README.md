@@ -86,7 +86,7 @@ The CI workflow is configured in `.github/workflows/android.yml`:
   2. Restores `debug.keystore` from base64.
   3. Executes unit tests (`./gradlew testDebugUnitTest`).
   4. Compiles the debug APK (`./gradlew assembleDebug`).
-  5. Uploads the debug APK as a downloadable GitHub Action Artifact (`MuslimPro-Debug-APK`).
+  5. Uploads the debug APK as a downloadable GitHub Action Artifact (`Muslim-Ummah-Debug-APK`).
 
 ---
 
