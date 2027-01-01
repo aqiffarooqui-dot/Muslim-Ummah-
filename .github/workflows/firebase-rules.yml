@@ -1,0 +1,54 @@
+name: Deploy Firebase Firestore Rules
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - ".firebaserc"
+      - ".github/workflows/firebase-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Firestore Security Rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check deployment credential
+        id: credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MUSLIM_UMMAH }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Firestore rules were not deployed. Add FIREBASE_SERVICE_ACCOUNT_MUSLIM_UMMAH to repository Actions secrets."
+          fi
+
+      - name: Authenticate to Google Cloud
+        if: steps.credentials.outputs.available == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MUSLIM_UMMAH }}
+
+      - name: Set up Node.js
+        if: steps.credentials.outputs.available == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Firebase CLI
+        if: steps.credentials.outputs.available == 'true'
+        run: npm install --global firebase-tools
+
+      - name: Deploy Firestore rules
+        if: steps.credentials.outputs.available == 'true'
+        run: firebase deploy --only firestore:rules --project muslim-ummah-d970c
