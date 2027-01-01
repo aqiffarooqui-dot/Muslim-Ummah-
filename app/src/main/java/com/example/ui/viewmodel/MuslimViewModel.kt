@@ -935,7 +935,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 prayerTimes = times,
-                currentHijriDate = HijriCalendarHelper.getHijriDate()
+                currentHijriDate = HijriCalendarHelper.getHijriDate(cityCalendar)
             )
         }
         // The prayer tracker must roll over at local midnight while the app stays open.
