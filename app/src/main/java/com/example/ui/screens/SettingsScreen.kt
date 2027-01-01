@@ -22,6 +22,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.app.NotificationManagerCompat
 import com.example.data.model.CalculationMethod
 import com.example.data.model.CityLocation
@@ -70,16 +73,25 @@ fun SettingsScreen(
     var dailyHadithReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_hadith_reminder_enabled", true)) }
     var dailyDuaReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_dua_reminder_enabled", true)) }
     var tahajjudReminder by remember { mutableStateOf(notificationPrefs.getBoolean("tahajjud_reminder_enabled", false)) }
-    val appNotificationsAllowed = remember(context) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationStatusRevision by remember { mutableStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) notificationStatusRevision++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val appNotificationsAllowed = remember(context, notificationStatusRevision) {
         NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
-    val prayerChannelImportance = remember(context) {
+    val prayerChannelImportance = remember(context, notificationStatusRevision) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             context.getSystemService(android.app.NotificationManager::class.java)
                 ?.getNotificationChannel("channel_prayer_times")?.importance
         } else null
     }
-    val fcmChannelImportance = remember(context) {
+    val fcmChannelImportance = remember(context, notificationStatusRevision) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             context.getSystemService(android.app.NotificationManager::class.java)
                 ?.getNotificationChannel("muslim_ummah_updates")?.importance
