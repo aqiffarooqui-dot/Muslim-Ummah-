@@ -210,6 +210,8 @@ fun MainAppScreen(
             modifier = Modifier.padding(innerPadding)
         ) { screen ->
             val controlledId = when (screen) {
+                Screen.Home -> "home"
+                Screen.Settings -> "settings"
                 Screen.Quran -> "quran"
                 Screen.Hadith -> "hadith"
                 Screen.Prayer -> "prayer_times"
