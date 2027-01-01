@@ -24,11 +24,9 @@ class MuslimUmmahApplication : Application() {
                 val prefs = getSharedPreferences("muslim_ummah_fcm_registration", MODE_PRIVATE)
                 val previousUid = prefs.getString("registered_uid", null)
                 if (uid == null) {
-                    if (!previousUid.isNullOrBlank()) {
-                        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                            FcmTokenRegistrar.unregister(this, previousUid, token)
-                        }
-                    }
+                    // Token cleanup must happen before FirebaseAuth.signOut(), while
+                    // owner-only Firestore rules still authorize deleting this device's
+                    // registration. signOutUser() performs that awaited cleanup.
                     return@addAuthStateListener
                 }
                 FirebaseMessaging.getInstance().token
