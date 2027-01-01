@@ -12,6 +12,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.local.AppUser
 import com.example.data.notification.FcmTokenRegistrar
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseNetworkException
@@ -95,7 +96,35 @@ object GoogleAuthManager {
         activity: Activity
     ): Result<AppUser> {
         val webClientId = getWebClientId(context)
-        return signInWithGoogleButtonFlow(context, activity, webClientId)
+        val credentialManager = CredentialManager.create(context)
+
+        // Keep the regular Google ID-token flow as the primary path. This was
+        // the previously working flow; the explicit button flow is only fallback.
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+        return try {
+            val result = credentialManager.getCredential(activity, request)
+            handleCredentialResult(result.credential, context)
+        } catch (e: GetCredentialCancellationException) {
+            Log.i(TAG, "Google account picker was cancelled: ${e.message}", e)
+            Result.failure(Exception("Google Sign-In was cancelled. Please tap Sign in with Google and select an account."))
+        } catch (e: NoCredentialException) {
+            Log.i(TAG, "No saved Google credential; opening explicit Google button flow.", e)
+            signInWithGoogleButtonFlow(context, activity, webClientId)
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "Google ID credential flow failed; trying explicit button flow: ${e.message}", e)
+            signInWithGoogleButtonFlow(context, activity, webClientId)
+        } catch (e: Exception) {
+            Log.e(TAG, "Google Sign-In failed: ${e.message}", e)
+            Result.failure(getFriendlyAuthErrorMessage(e))
+        }
     }
 
     /**
