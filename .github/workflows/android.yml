@@ -2,7 +2,7 @@ name: Android CI / CD - Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, fix/muslim-ummah-audit-2026-10 ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
