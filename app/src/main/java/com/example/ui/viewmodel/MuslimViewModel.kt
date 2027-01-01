@@ -168,6 +168,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     private val repository: MuslimRepository
     val audioPlayer = AudioRecitationPlayer(application)
     private val compassManager = CompassSensorManager(application)
+    private val compassPrefs = application.getSharedPreferences("muslim_ummah_compass", Context.MODE_PRIVATE)
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
         vibratorManager?.defaultVibrator
@@ -193,6 +194,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     init {
+        val savedCompassOffset = compassPrefs.getFloat("compass_offset_degrees", 0f).coerceIn(-180f, 180f)
+        compassManager.setCalibrationOffset(savedCompassOffset)
+        _uiState.update { it.copy(compassOffsetDegrees = savedCompassOffset) }
+
         val prayerPrefs = application.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
         val savedMethod = runCatching {
             CalculationMethod.valueOf(prayerPrefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
@@ -489,13 +494,16 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     // ==========================================
 
     fun setCompassOffset(offsetDegrees: Float) {
-        compassManager.setCalibrationOffset(offsetDegrees)
-        _uiState.update { it.copy(compassOffsetDegrees = offsetDegrees) }
-        showStatus("Compass calibration offset: ${if (offsetDegrees >= 0) "+$offsetDegrees" else "$offsetDegrees"}°")
+        val safeOffset = offsetDegrees.coerceIn(-180f, 180f)
+        compassManager.setCalibrationOffset(safeOffset)
+        compassPrefs.edit().putFloat("compass_offset_degrees", safeOffset).apply()
+        _uiState.update { it.copy(compassOffsetDegrees = safeOffset) }
+        showStatus("Compass calibration offset: ${if (safeOffset >= 0) "+$safeOffset" else "$safeOffset"}°")
     }
 
     fun resetCompassCalibration() {
         compassManager.setCalibrationOffset(0f)
+        compassPrefs.edit().putFloat("compass_offset_degrees", 0f).apply()
         _uiState.update { it.copy(compassOffsetDegrees = 0f) }
         showStatus("Compass calibration reset to 0°")
     }
