@@ -240,6 +240,143 @@ function verifyPurchase_(input) {
   };
 }
 
+/**
+ * Run setupSubscriptionSyncTrigger once from the Apps Script editor after
+ * Play Console API access is configured. It refreshes active Play entitlements
+ * every six hours so renewals, cancellations, refunds, and expiries are reflected.
+ */
+function setupSubscriptionSyncTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function(trigger) {
+    if (trigger.getHandlerFunction() === "syncAllSubscriptions") {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+  ScriptApp.newTrigger("syncAllSubscriptions").timeBased().everyHours(6).create();
+}
+
+function syncAllSubscriptions() {
+  const accessToken = getServiceAccessToken_();
+  const docs = listPremiumUserDocuments_(accessToken);
+  let updated = 0;
+  let errors = 0;
+
+  docs.forEach(function(doc) {
+    try {
+      const uid = doc.name.split("/").pop();
+      const fields = doc.fields || {};
+      const purchaseToken = fields.purchaseToken && fields.purchaseToken.stringValue;
+      const productId = fields.purchaseProductId && fields.purchaseProductId.stringValue;
+      const email = fields.email && fields.email.stringValue || "";
+      if (!uid || !purchaseToken || !productId) return;
+
+      const url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
+        "com.aistudio.muslimpro.mupv/purchases/subscriptionsv2/tokens/" + encodeURIComponent(purchaseToken);
+      const response = UrlFetchApp.fetch(url, {
+        headers: { Authorization: "Bearer " + accessToken },
+        muteHttpExceptions: true
+      });
+
+      let active = false;
+      let state = "NOT_ENTITLED";
+      let expiryMillis = 0;
+      if (response.getResponseCode() >= 200 && response.getResponseCode() < 300) {
+        const purchase = JSON.parse(response.getContentText());
+        state = String(purchase.subscriptionState || "NOT_ENTITLED");
+        const externalAccountId = purchase.externalAccountIdentifiers &&
+          purchase.externalAccountIdentifiers.obfuscatedExternalAccountId;
+        const lineItem = (purchase.lineItems || []).find(function(item) {
+          return item.productId === productId;
+        });
+        expiryMillis = lineItem ? Date.parse(lineItem.expiryTime || "") : 0;
+        active = externalAccountId === sha256Hex_(uid) &&
+          ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"].indexOf(state) >= 0 &&
+          Number.isFinite(expiryMillis) && expiryMillis > Date.now();
+      } else if (response.getResponseCode() !== 404 && response.getResponseCode() !== 410) {
+        // Transient/API permission failures must not revoke a user's entitlement.
+        errors++;
+        console.warn("Subscription refresh failed for " + uid + " (HTTP " + response.getResponseCode() + ").");
+        return;
+      }
+
+      const plans = {
+        muslim_ummah_sub_7d: "7 Days",
+        muslim_ummah_sub_1m: "1 Month",
+        muslim_ummah_sub_3m: "3 Months",
+        muslim_ummah_sub_9m: "9 Months"
+      };
+      const planName = plans[productId];
+      if (!planName) {
+        errors++;
+        console.warn("Unknown subscription product on user " + uid + ".");
+        return;
+      }
+
+      patchFirestoreDocument_(accessToken, "users/" + uid, {
+        isPremium: { booleanValue: active },
+        planType: { stringValue: active ? planName : "Free" },
+        expiresAt: active ? { integerValue: String(expiryMillis) } : { nullValue: null },
+        subscriptionState: { stringValue: state },
+        updatedAt: { timestampValue: new Date().toISOString() }
+      });
+      const tier = {
+        "7 Days": "SEVEN_DAY",
+        "1 Month": "MONTHLY",
+        "3 Months": "QUARTERLY",
+        "9 Months": "NINE_MONTH"
+      }[planName];
+      patchFirestoreDocument_(accessToken, "entitlements/" + uid, {
+        userId: { stringValue: uid },
+        email: { stringValue: email },
+        tier: { stringValue: tier },
+        isActive: { booleanValue: active },
+        source: { stringValue: "GOOGLE_PLAY" },
+        planName: { stringValue: active ? planName : "Free" },
+        expiresAtMillis: active ? { integerValue: String(expiryMillis) } : { nullValue: null },
+        purchaseProductId: { stringValue: productId },
+        updatedAt: { timestampValue: new Date().toISOString() }
+      });
+      updated++;
+    } catch (error) {
+      errors++;
+      console.error("Subscription refresh error: " + (error && error.message ? error.message : error));
+    }
+  });
+
+  const result = { checked: docs.length, updated: updated, errors: errors };
+  console.log(JSON.stringify(result));
+  return result;
+}
+
+function listPremiumUserDocuments_(accessToken) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
+    "/databases/(default)/documents:runQuery";
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + accessToken },
+    payload: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "users" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: "isPremium" },
+            op: "EQUAL",
+            value: { booleanValue: true }
+          }
+        },
+        limit: 500
+      }
+    }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+    throw new Error("Could not list active Premium users for subscription refresh.");
+  }
+  return JSON.parse(response.getContentText())
+    .map(function(row) { return row.document; })
+    .filter(function(doc) { return !!doc; });
+}
+
 function sha256Hex_(value) {
   const bytes = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
