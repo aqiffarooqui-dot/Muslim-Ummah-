@@ -239,6 +239,34 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `next Fajr uses next day daylight saving offset`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val date = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        val beforeIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = 0L
+        )
+        val afterIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = beforeIsha.isha.timeMillis + 1L
+        )
+        val hoursUntilTomorrowFajr =
+            (afterIsha.nextPrayer.timeMillis - beforeIsha.fajr.timeMillis) / 3_600_000.0
+        assertTrue("DST start should make the next local Fajr about 23 hours after today's Fajr", hoursUntilTomorrowFajr in 22.5..23.5)
+    }
+
+    @Test
     fun `high latitude Fajr and Isha use night portion when twilight angle is unavailable`() {
         val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear()
