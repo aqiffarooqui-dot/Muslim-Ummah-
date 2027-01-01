@@ -479,12 +479,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     fun signOutUser(context: Context) {
         viewModelScope.launch {
             val uid = _uiState.value.currentUser?.uid.orEmpty()
-            if (uid.isNotBlank()) {
-                // Delete the FCM token while FirebaseAuth still has permission to
-                // write to users/{uid}/deviceTokens/{token}; cleanup after sign-out
-                // would be rejected by the owner-only Firestore rule.
-                runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }
-            }
+            // Delete the FCM token while FirebaseAuth still has permission to
+            // write to users/{uid}/deviceTokens/{token}; cleanup after sign-out
+            // would be rejected by the owner-only Firestore rule.
+            val tokenCleanupSucceeded = uid.isBlank() ||
+                runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }.isSuccess
             GoogleAuthManager.signOut(context)
             _uiState.update {
                 it.copy(
@@ -494,7 +493,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             SubscriptionManager.updateEntitlementForUser("", false, "Free", null)
-            showStatus("Signed out successfully.")
+            showStatus(
+                if (tokenCleanupSucceeded) "Signed out successfully."
+                else "Signed out, but this device's push registration could not be removed. Reconnect and sign in again to refresh it."
+            )
         }
     }
 
