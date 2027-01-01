@@ -54,7 +54,7 @@ fun MoreHubScreen(
         item {
             MoreNavigationCard(
                 title = "✨ Muslim Ummah AI",
-                subtitle = "Ask Islamic questions with verified Quran & Hadith citations",
+                subtitle = "Coming Soon · Carefully reviewed Islamic learning companion",
                 icon = Icons.Default.AutoAwesome,
                 accentColor = Color(0xFF673AB7),
                 isHighlight = true,

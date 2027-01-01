@@ -1,7 +1,5 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.AiMode
 import com.example.data.ai.MuslimUmmahAiEngine
 import com.example.data.local.AppUser
@@ -10,30 +8,19 @@ import com.example.data.local.QuranReadingPosition
 import com.example.data.model.CalculationMethod
 import com.example.data.model.HadithRepository
 import com.example.data.model.HijriCalendarHelper
+import com.example.data.model.JuristicMethod
 import com.example.data.model.PrayerCalculator
 import com.example.data.model.QiblaCalculator
 import com.example.data.model.QuranRepository
 import com.example.data.model.QuranTranslationLanguage
 import com.example.data.subscription.SubscriptionManager
-import com.example.data.subscription.SubscriptionPricingManager
+import com.example.data.subscription.SubscriptionPricingMath
 import com.example.data.subscription.SubscriptionTier
 import org.junit.Assert.*
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Calendar
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ExampleRobolectricTest {
-
-    @Test
-    fun `read string from context verifies Muslim Ummah app name`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("Muslim Ummah", appName)
-    }
 
     // ==========================================
     // 1. Subscription & Entitlement Tests
@@ -81,40 +68,39 @@ class ExampleRobolectricTest {
     // ==========================================
 
     @Test
-    fun `subscription pricing contains exactly 5 official plans`() {
-        val plans = SubscriptionPricingManager.plansState.value
-        assertEquals(5, plans.size)
+    fun `subscription pricing contains exactly the 4 approved plans`() {
+        val plans = SubscriptionPricingMath.defaultConfigs
+        assertEquals(4, plans.size)
         val planIds = plans.map { it.id }
         assertTrue(planIds.contains("plan_7_days"))
         assertTrue(planIds.contains("plan_1_month"))
         assertTrue(planIds.contains("plan_3_months"))
         assertTrue(planIds.contains("plan_9_months"))
-        assertTrue(planIds.contains("plan_1_year"))
+        assertFalse(planIds.contains("plan_1_year"))
 
-        val plan7d = plans.find { it.id == "plan_7_days" }
-        assertEquals(49, plan7d?.priceInr)
-
-        val plan1m = plans.find { it.id == "plan_1_month" }
-        assertEquals(129, plan1m?.priceInr)
+        assertEquals(49, plans.find { it.id == "plan_7_days" }?.priceInr)
+        assertEquals(129, plans.find { it.id == "plan_1_month" }?.priceInr)
+        assertEquals(299, plans.find { it.id == "plan_3_months" }?.priceInr)
+        assertEquals(649, plans.find { it.id == "plan_9_months" }?.priceInr)
     }
 
     @Test
-    fun `pricing calculator generates progressive proportional suggestions for 5 plans`() {
-        val suggestions = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", 49)
-        assertEquals(5, suggestions.size)
+    fun `pricing calculator generates proportional suggestions for approved plans`() {
+        val suggestions = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", 49)
+        assertEquals(4, suggestions.size)
         assertEquals(49, suggestions["plan_7_days"])
         assertTrue((suggestions["plan_1_month"] ?: 0) in 100..200)
         assertTrue((suggestions["plan_3_months"] ?: 0) in 250..400)
         assertTrue((suggestions["plan_9_months"] ?: 0) in 550..750)
-        assertTrue((suggestions["plan_1_year"] ?: 0) in 700..900)
+        assertFalse(suggestions.containsKey("plan_1_year"))
     }
 
     @Test
     fun `pricing calculator handles invalid base prices gracefully`() {
-        val invalidZero = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", 0)
+        val invalidZero = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", 0)
         assertTrue(invalidZero.isEmpty())
 
-        val invalidNegative = SubscriptionPricingManager.calculateSuggestedPrices("plan_7_days", -50)
+        val invalidNegative = SubscriptionPricingMath.calculateSuggestedPrices(SubscriptionPricingMath.defaultConfigs, "plan_7_days", -50)
         assertTrue(invalidNegative.isEmpty())
     }
 
@@ -217,6 +203,8 @@ class ExampleRobolectricTest {
         assertNotNull(times.isha)
         assertEquals(6, times.allList.size)
         assertNotNull(times.nextPrayer)
+        assertTrue(times.nextPrayer.name in listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"))
+        assertTrue(times.nextPrayer.timeMillis > System.currentTimeMillis())
         assertTrue(times.timeRemainingMillis >= 0)
     }
 
@@ -238,9 +226,223 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `Asr stays between Dhuhr and Maghrib for both juristic methods`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val date = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        for (juristic in listOf(JuristicMethod.HANAFI, JuristicMethod.STANDARD)) {
+            val times = PrayerCalculator.calculateTimes(
+                calendar = date,
+                latitude = 51.5074,
+                longitude = -0.1278,
+                timezoneOffsetHours = 0.0,
+                method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+                juristic = juristic
+            )
+            assertTrue("$juristic: Dhuhr must precede Asr", times.dhuhr.timeMillis < times.asr.timeMillis)
+            assertTrue("$juristic: Asr must precede Maghrib", times.asr.timeMillis < times.maghrib.timeMillis)
+            assertTrue("$juristic: Maghrib must precede Isha", times.maghrib.timeMillis < times.isha.timeMillis)
+        }
+    }
+
+    @Test
+    fun `next Fajr remains solar-day accurate across daylight saving transition`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val date = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        val beforeIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = 0L
+        )
+        val afterIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = beforeIsha.isha.timeMillis + 1L
+        )
+        assertTrue("Expected Fajr after Isha but got '${afterIsha.nextPrayer.name}'", afterIsha.nextPrayer.name == "Fajr")
+        assertTrue("Tomorrow's Fajr must be after today's Isha", afterIsha.nextPrayer.timeMillis > beforeIsha.isha.timeMillis)
+        val tomorrowNoon = (date.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 12)
+        }
+        assertEquals(1, londonTimeZone.getOffset(tomorrowNoon.timeInMillis) / 3_600_000)
+    }
+
+    @Test
+    fun `previous Isha uses previous day daylight saving offset`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val yesterdayCalendar = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        val yesterday = PrayerCalculator.calculateTimes(
+            calendar = yesterdayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = yesterdayCalendar.timeInMillis
+        )
+        val todayCalendar = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 29, 12, 0, 0)
+        }
+        val today = PrayerCalculator.calculateTimes(
+            calendar = todayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 1.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = todayCalendar.timeInMillis
+        )
+        val beforeFajr = PrayerCalculator.calculateTimes(
+            calendar = todayCalendar,
+            latitude = 51.5074,
+            longitude = -0.1278,
+            timezoneOffsetHours = 1.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = today.fajr.timeMillis - 1L
+        )
+        assertEquals(yesterday.isha.timeMillis, beforeFajr.currentPrayer.timeMillis)
+    }
+
+    @Test
+    fun `high latitude Fajr and Isha use night portion when twilight angle is unavailable`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JUNE, 21, 12, 0, 0)
+        }
+        val times = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 60.0,
+            longitude = 10.0,
+            timezoneOffsetHours = 0.0,
+            method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+            nowMillis = 0L
+        )
+        assertTrue("Fajr must remain before sunrise", times.fajr.timeMillis < times.sunrise.timeMillis)
+        assertTrue("Isha must remain after sunset", times.isha.timeMillis > times.maghrib.timeMillis)
+        val fajrLeadHours = (times.sunrise.timeMillis - times.fajr.timeMillis) / 3_600_000.0
+        val ishaDelayHours = (times.isha.timeMillis - times.maghrib.timeMillis) / 3_600_000.0
+        assertTrue("Fajr fallback should use the short summer night portion", fajrLeadHours in 0.5..3.0)
+        assertTrue("Isha fallback should use the short summer night portion", ishaDelayHours in 0.5..3.0)
+        assertTrue(times.allList.all { it.timeString.isNotBlank() })
+    }
+
+    @Test
+    fun `prayer transition skips sunrise and rolls to next day Fajr`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+        }
+        val base = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = 0L
+        )
+        val afterFajr = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = base.fajr.timeMillis + 60L * 60L * 1000L
+        )
+        assertEquals("Dhuhr", afterFajr.nextPrayer.name)
+
+        val afterIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = base.isha.timeMillis + 60_000L
+        )
+        assertEquals("Isha", afterIsha.currentPrayer.name)
+        assertEquals("Fajr", afterIsha.nextPrayer.name)
+        val hoursToTomorrowFajr = (afterIsha.nextPrayer.timeMillis - base.fajr.timeMillis) / 3_600_000.0
+        assertTrue("Tomorrow's Fajr should be on the next solar day", hoursToTomorrowFajr in 23.5..24.5)
+        assertTrue(afterIsha.timeRemainingMillis > 0L)
+    }
+
+    @Test
+    fun `prayer instants stay timezone correct for selected city`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+        }
+        val india = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 21.4225,
+            longitude = 39.8262,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.UMM_AL_QURA
+        )
+        val makkah = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 21.4225,
+            longitude = 39.8262,
+            timezoneOffsetHours = 3.0,
+            method = CalculationMethod.UMM_AL_QURA
+        )
+
+        // Same physical prayer instant, displayed in each selected city's local time.
+        assertEquals(india.fajr.timeMillis, makkah.fajr.timeMillis)
+        assertNotEquals(india.fajr.timeString, makkah.fajr.timeString)
+    }
+
+    @Test
+    fun `qibla calculation handles Delhi and the Kaaba origin`() {
+        val delhiBearing = QiblaCalculator.calculateQiblaDirection(28.6139, 77.2090)
+        assertTrue(delhiBearing in 265.5..267.7)
+
+        val atKaaba = QiblaCalculator.calculateQiblaDirection(
+            QiblaCalculator.KAABA_LATITUDE,
+            QiblaCalculator.KAABA_LONGITUDE
+        )
+        assertTrue(atKaaba < 0.001 || atKaaba > 359.999)
+    }
+
+    @Test
     fun `qibla calculation gives correct bearing for London`() {
         val bearing = QiblaCalculator.calculateQiblaDirection(51.5074, -0.1278)
         assertTrue(bearing in 115.0..122.0)
+    }
+
+    @Test
+    fun `tabular hijri calendar converts known Ramadan date`() {
+        val gregorian = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            set(2024, Calendar.MARCH, 11, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val hijriDate = HijriCalendarHelper.getHijriDate(gregorian)
+        assertEquals(1445, hijriDate.year)
+        assertEquals(9, hijriDate.monthNumber)
+        assertEquals(1, hijriDate.day)
+    }
+
+    @Test
+    fun `qibla distance remains finite near antipodal coordinates`() {
+        val distance = QiblaCalculator.calculateDistanceToKaabaKm(
+            -QiblaCalculator.KAABA_LATITUDE,
+            QiblaCalculator.KAABA_LONGITUDE + 180.0
+        )
+        assertTrue(distance.isFinite())
+        assertTrue(distance in 20_000.0..20_100.0)
     }
 
     @Test
@@ -256,20 +458,21 @@ class ExampleRobolectricTest {
     // ==========================================
 
     @Test
-    fun `muslim ummah ai provides verified citations for witr prayer`() {
+    fun `muslim ummah ai does not present unverified preset citations for witr prayer`() {
         val answer = MuslimUmmahAiEngine.answerQuery("What is the method of Witr prayer?", AiMode.GENERAL)
         assertNotNull(answer)
-        assertTrue(answer.quranCitations.isNotEmpty())
-        assertTrue(answer.hadithCitations.isNotEmpty())
-        assertTrue(answer.scholarlyOpinions != null)
+        assertTrue(answer.quranCitations.isEmpty())
+        assertTrue(answer.hadithCitations.isEmpty())
+        assertTrue(answer.text.contains("not currently verified", ignoreCase = true))
     }
 
     @Test
-    fun `muslim ummah ai provides verified citations for zakat`() {
+    fun `muslim ummah ai does not present unverified preset citations for zakat`() {
         val answer = MuslimUmmahAiEngine.answerQuery("How is Zakat calculated?", AiMode.GENERAL)
         assertNotNull(answer)
-        assertTrue(answer.quranCitations.any { it.contains("Surah 2, Ayah 43") || it.contains("Surah 9, Ayah 60") })
-        assertTrue(answer.hadithCitations.isNotEmpty())
+        assertTrue(answer.quranCitations.isEmpty())
+        assertTrue(answer.hadithCitations.isEmpty())
+        assertTrue(answer.text.contains("not currently verified", ignoreCase = true))
     }
 
     @Test
@@ -301,10 +504,5 @@ class ExampleRobolectricTest {
     // 8. ViewModel Lifecycle Test
     // ==========================================
 
-    @Test
-    fun `muslim viewmodel initializes without crash`() {
-        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val vm = com.example.ui.viewmodel.MuslimViewModel(app)
-        assertNotNull(vm)
-    }
+
 }

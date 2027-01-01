@@ -43,12 +43,8 @@ fun MyJourneyScreen(
         uiState.prayerTracker.ishaDone
     ).count { it }
 
-    val quranBookmarksCount = bookmarks.count { it.type.startsWith("QURAN") }
     val hadithBookmarksCount = bookmarks.count { it.type == "HADITH" }
     val duaBookmarksCount = bookmarks.count { it.type == "DUA" }
-
-    val khatamCompletedPages = khatamProgress?.completedPages ?: 0
-    val khatamPercentage = if (khatamCompletedPages > 0) ((khatamCompletedPages.toFloat() / 604f) * 100).toInt() else 0
 
     LazyColumn(
         modifier = modifier
@@ -108,7 +104,7 @@ fun MyJourneyScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Every Dhikr recited, Ayah pondered, and Salah offered illuminates your path with barakah.",
+                            text = "Every Dhikr recited and Salah offered illuminates your path with barakah.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -166,59 +162,28 @@ fun MyJourneyScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Quran & Khatam Progress",
+                text = "Quran Progress",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(10.dp))
-
-            // Khatam Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 border = CardDefaults.outlinedCardBorder()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Holy Quran Khatam",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "$khatamCompletedPages of 604 pages read",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = GoldSecondary.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = "$khatamPercentage%",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFC5A059),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { khatamPercentage / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(CircleShape),
-                        color = GoldSecondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        text = "Coming Soon",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Quran reading and Khatam tracking will return after the complete verified Quran experience is ready.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -245,8 +210,8 @@ fun MyJourneyScreen(
                     modifier = Modifier.weight(1f)
                 )
                 JourneyMetricCard(
-                    title = "Quran Ayahs Saved",
-                    value = "$quranBookmarksCount",
+                    title = "Quran",
+                    value = "Coming Soon",
                     icon = Icons.Default.Bookmark,
                     color = Color(0xFF00796B),
                     modifier = Modifier.weight(1f)

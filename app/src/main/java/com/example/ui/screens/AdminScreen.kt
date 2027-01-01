@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AppUser
+import com.example.data.feature.AppFeature
+import com.example.data.feature.FeatureStatus
 import com.example.data.subscription.SubscriptionPlanConfig
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.GoldSecondary
@@ -47,6 +49,9 @@ fun AdminScreen(
     subscriptionPlans: List<SubscriptionPlanConfig> = com.example.data.subscription.SubscriptionPricingManager.plansState.value,
     onPublishPricing: (List<SubscriptionPlanConfig>) -> Unit = {},
     onCalculateSuggestions: (basePlanId: String, basePrice: Int) -> Map<String, Int> = { id, p -> com.example.data.subscription.SubscriptionPricingManager.calculateSuggestedPrices(id, p) },
+    onManageAnnouncements: () -> Unit = {},
+    appFeatures: List<AppFeature> = emptyList(),
+    onFeatureStatusChange: (String, FeatureStatus) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showAddUserDialog by remember { mutableStateOf(false) }
@@ -155,6 +160,17 @@ fun AdminScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onManageAnnouncements,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Campaign, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Publish App Announcement")
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Analytics KPI Grid
@@ -217,7 +233,7 @@ fun AdminScreen(
                 FilterChip(
                     selected = activeTab == "Pricing",
                     onClick = { activeTab = "Pricing" },
-                    label = { Text("Pricing (5 Plans)") },
+                    label = { Text("Plans (4)") },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.1f)
                 )
@@ -357,14 +373,14 @@ fun AdminScreen(
                             Icon(Icons.Default.Calculate, contentDescription = null, tint = EmeraldPrimary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Smart Pricing Calculator",
+                                text = "Reference Price Planner",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Set a base plan price. The calculator generates sensible proportional price suggestions for the other plans with progressive discounts.",
+                            text = "These are reference values only. The actual amount charged at checkout comes from Google Play Console; changing this panel does not change Play Store pricing.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -428,7 +444,7 @@ fun AdminScreen(
                     ) {
                         Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Publish to Cloud")
+                        Text("Publish reference values")
                     }
                 }
 
@@ -473,7 +489,7 @@ fun AdminScreen(
                                 }
                             }
                             Text(
-                                text = "Duration: ${plan.durationDays} days • ${plan.periodDescription}",
+                                text = "Duration: ${plan.durationDays} days • Reference: ${plan.formattedPrice}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -490,7 +506,7 @@ fun AdminScreen(
                                         if (p.id == plan.id) p.copy(priceInr = newPrice) else p
                                     }
                                 },
-                                prefix = { Text("₹") },
+                                prefix = { Text("Ref ₹") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.width(110.dp)
@@ -514,39 +530,34 @@ fun AdminScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val capabilities = listOf(
-                    "Ad-Free Sacred Experience" to "Free users see clean banner, Premium is 100% ad-free",
-                    "Muslim Ummah AI Assistant" to "Free: 3 daily queries • Premium: 100 daily verified citations",
-                    "Advanced Quran Tools" to "Memorization, Khatam Planner, Reciter selection, Ayah repeat loops",
-                    "Complete Hadith Study Suite" to "Kutub al-Sittah collection, search by narrator & cross-translations",
-                    "Advanced Adhan & Makkah Audio" to "Holy Sanctuary reciters and high-fidelity audio downloads",
-                    "Cloud Sync & Offline Storage" to "Cross-device sync for bookmarks, reading positions & notes",
-                    "Custom Themes" to "Imperial Gold, Sacred Green, OLED Dark & Paper White"
-                )
-
-                capabilities.forEach { (title, desc) ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldPrimary, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Control availability across the app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+                appFeatures.forEach { feature ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = CardDefaults.outlinedCardBorder()) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(feature.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(feature.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(9.dp))
+                            Text("Current: ${feature.status.name.replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = if (feature.status == FeatureStatus.ENABLED) EmeraldPrimary else MaterialTheme.colorScheme.tertiary)
+                            Spacer(modifier = Modifier.height(7.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(FeatureStatus.ENABLED, FeatureStatus.DISABLED, FeatureStatus.COMING_SOON).forEach { status ->
+                                    val label = when (status) { FeatureStatus.ENABLED -> "Enable"; FeatureStatus.DISABLED -> "Disable"; FeatureStatus.COMING_SOON -> "Coming Soon" }
+                                    if (feature.status == status) {
+                                        FilledTonalButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp), modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                                    } else {
+                                        OutlinedButton(onClick = { onFeatureStatusChange(feature.id, status) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp), modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                                    }
+                                }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
     }
 
-    // ==========================================
     // DIALOG: USER PREMIUM MANAGEMENT
     // ==========================================
     if (selectedUserForEdit != null) {

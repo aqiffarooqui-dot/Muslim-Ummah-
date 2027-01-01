@@ -32,7 +32,6 @@ data class SubscriptionPlanConfig(
             "plan_1_month" -> "Billed monthly"
             "plan_3_months" -> "Save 23% • ₹${(priceInr / 3)}/mo"
             "plan_9_months" -> "Save 44% • ₹${(priceInr / 9)}/mo"
-            "plan_1_year" -> "Save 48% • ₹${(priceInr / 12)}/mo"
             else -> "$durationDays days"
         }
 }
@@ -41,54 +40,7 @@ object SubscriptionPricingManager {
     private const val TAG = "SubscriptionPricing"
     private val firestore by lazy { FirebaseFirestore.getInstance() }
 
-    // Built-in hardcoded defaults representing the 5 official plans
-    private val DEFAULT_CONFIGS = listOf(
-        SubscriptionPlanConfig(
-            id = "plan_7_days",
-            name = "7 Days",
-            durationDays = 7,
-            priceInr = 49,
-            isEnabled = true,
-            badge = null,
-            googlePlayProductId = "muslim_ummah_sub_7d"
-        ),
-        SubscriptionPlanConfig(
-            id = "plan_1_month",
-            name = "1 Month",
-            durationDays = 30,
-            priceInr = 129,
-            isEnabled = true,
-            badge = null,
-            googlePlayProductId = "muslim_ummah_sub_1m"
-        ),
-        SubscriptionPlanConfig(
-            id = "plan_3_months",
-            name = "3 Months",
-            durationDays = 90,
-            priceInr = 299,
-            isEnabled = true,
-            badge = "POPULAR",
-            googlePlayProductId = "muslim_ummah_sub_3m"
-        ),
-        SubscriptionPlanConfig(
-            id = "plan_9_months",
-            name = "9 Months",
-            durationDays = 270,
-            priceInr = 649,
-            isEnabled = true,
-            badge = null,
-            googlePlayProductId = "muslim_ummah_sub_9m"
-        ),
-        SubscriptionPlanConfig(
-            id = "plan_1_year",
-            name = "1 Year",
-            durationDays = 365,
-            priceInr = 799,
-            isEnabled = true,
-            badge = "BEST VALUE",
-            googlePlayProductId = "muslim_ummah_sub_1y"
-        )
-    )
+    private val DEFAULT_CONFIGS = SubscriptionPricingMath.defaultConfigs
 
     private val _plansState = MutableStateFlow(DEFAULT_CONFIGS)
     val plansState: StateFlow<List<SubscriptionPlanConfig>> = _plansState.asStateFlow()
@@ -138,31 +90,8 @@ object SubscriptionPricingManager {
      * for all other plans based on duration and progressive bulk discounts.
      * Ends figures cleanly in 9 or 0.
      */
-    fun calculateSuggestedPrices(basePlanId: String, basePrice: Int): Map<String, Int> {
-        val basePlan = DEFAULT_CONFIGS.find { it.id == basePlanId } ?: DEFAULT_CONFIGS[0]
-        if (basePrice <= 0 || basePlan.priceInr <= 0) return emptyMap()
-
-        // Proportional ratio relative to the standard base pricing model
-        val ratio = basePrice.toDouble() / basePlan.priceInr
-        val suggestions = mutableMapOf<String, Int>()
-
-        for (plan in DEFAULT_CONFIGS) {
-            if (plan.id == basePlanId) {
-                suggestions[plan.id] = basePrice
-            } else {
-                val scaled = plan.priceInr * ratio
-                suggestions[plan.id] = roundToPricePoint(scaled)
-            }
-        }
-
-        return suggestions
-    }
-
-    private fun roundToPricePoint(cost: Double): Int {
-        val roundedTen = (cost / 10.0).roundToInt() * 10
-        val candidate = roundedTen - 1
-        return if (candidate < 9) 9 else candidate
-    }
+    fun calculateSuggestedPrices(basePlanId: String, basePrice: Int): Map<String, Int> =
+        SubscriptionPricingMath.calculateSuggestedPrices(DEFAULT_CONFIGS, basePlanId, basePrice)
 
     /**
      * Publishes modified subscription pricing directly to Firestore (/configuration/pricing).

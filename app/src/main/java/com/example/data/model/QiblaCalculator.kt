@@ -37,7 +37,9 @@ object QiblaCalculator {
         val lat2 = Math.toRadians(KAABA_LATITUDE)
 
         val a = sin(dLat / 2).pow(2) + sin(dLon / 2).pow(2) * cos(lat1) * cos(lat2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        // Floating-point rounding near antipodal points can push a slightly outside [0, 1].
+        val safeA = a.coerceIn(0.0, 1.0)
+        val c = 2 * atan2(sqrt(safeA), sqrt(1 - safeA))
         return earthRadiusKm * c
     }
 

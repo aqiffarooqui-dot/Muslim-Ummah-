@@ -11,6 +11,8 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.local.AppUser
+import com.example.data.notification.FcmTokenRegistrar
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseNetworkException
@@ -94,12 +96,39 @@ object GoogleAuthManager {
         activity: Activity
     ): Result<AppUser> {
         val webClientId = getWebClientId(context)
+        val credentialManager = CredentialManager.create(context)
+
+        // Primary path: request a Google ID token through the standard credential picker.
+        // Keep the explicit Google button option as a fallback, as in the earlier flow.
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+
+        val primaryRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+        try {
+            val result = credentialManager.getCredential(activity, primaryRequest)
+            return handleCredentialResult(result.credential, context)
+        } catch (e: GetCredentialCancellationException) {
+            Log.w(TAG, "Standard Google credential flow was dismissed; trying explicit Google button flow.", e)
+        } catch (e: NoCredentialException) {
+            Log.i(TAG, "No standard Google ID credential available; trying explicit Google button flow.", e)
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "Standard Google credential flow failed (${e.javaClass.simpleName}); trying explicit Google button flow.", e)
+        } catch (e: Exception) {
+            Log.e(TAG, "Standard Google credential flow failed (${e.javaClass.simpleName}); trying explicit Google button flow.", e)
+        }
+
         return signInWithGoogleButtonFlow(context, activity, webClientId)
     }
 
     /**
-     * Explicit Google button flow used by the app's "Sign in with Google" button.
-     * Credential Manager launches Google's official account selection/verification UI.
+     * Explicit Google button flow used as fallback when the standard credential picker
+     * cannot complete. Uses the same Web OAuth client ID and Firebase token exchange.
      */
     private suspend fun signInWithGoogleButtonFlow(
         context: Context,
@@ -108,27 +137,32 @@ object GoogleAuthManager {
     ): Result<AppUser> {
         return try {
             val credentialManager = CredentialManager.create(context)
-            val googleButtonOption = GetSignInWithGoogleOption.Builder(webClientId)
-                .build()
+            val option = GetSignInWithGoogleOption.Builder(webClientId).build()
             val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleButtonOption)
+                .addCredentialOption(option)
                 .build()
-
             val result = credentialManager.getCredential(activity, request)
-            handleCredentialResult(result.credential)
-        } catch (e: GetCredentialCancellationException) {
-            Result.failure(Exception("Google Sign-In cancelled by user."))
-        } catch (e: NoCredentialException) {
-            Result.failure(Exception("No Google account is available. Please add a Google account to this device and try again."))
+            handleCredentialResult(result.credential, context)
         } catch (e: GetCredentialException) {
-            Log.w(TAG, "Google Credential Manager error: ${e.message}", e)
+            Log.w(TAG, "Explicit Google button flow failed (${e.javaClass.simpleName}): ${e.message}", e)
             Result.failure(getFriendlyAuthErrorMessage(e))
         } catch (e: Exception) {
-            Log.e(TAG, "Explicit Google Sign-In failed: ${e.message}", e)
+            Log.e(TAG, "Explicit Google button flow failed: ${e.message}", e)
             Result.failure(getFriendlyAuthErrorMessage(e))
         }
     }
-    private suspend fun handleCredentialResult(credential: androidx.credentials.Credential): Result<AppUser> {
+
+    private suspend fun unregisterPreviousAccountIfSwitching(context: Context, incomingEmail: String) {
+        val existingUser = FirebaseAuth.getInstance().currentUser ?: return
+        val existingEmail = existingUser.email?.trim().orEmpty()
+        if (existingEmail.isNotBlank() && !existingEmail.equals(incomingEmail.trim(), ignoreCase = true)) {
+            // Keep the old Firebase session active until its device token deletion
+            // succeeds; Firestore owner-only rules intentionally reject cross-user cleanup.
+            FcmTokenRegistrar.unregisterBeforeSignOut(context, existingUser.uid)
+        }
+    }
+
+    private suspend fun handleCredentialResult(credential: androidx.credentials.Credential, context: Context): Result<AppUser> {
         if (credential !is androidx.credentials.CustomCredential ||
             credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
@@ -137,8 +171,10 @@ object GoogleAuthManager {
 
         return try {
             val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseAuth = FirebaseAuth.getInstance()
+            unregisterPreviousAccountIfSwitching(context, googleCredential.id)
             val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
-            val authResult = FirebaseAuth.getInstance().signInWithCredential(firebaseCredential).await()
+            val authResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
             val firebaseUser = authResult.user ?: throw Exception("Firebase user is null after Google sign-in")
 
             Result.success(
@@ -169,12 +205,14 @@ object GoogleAuthManager {
      * Firebase Email and Password Sign In
      */
     suspend fun signInWithEmailAndPassword(
+        context: Context,
         email: String,
         password: String
     ): Result<AppUser> = withContext(Dispatchers.IO) {
         try {
             val cleanEmail = email.trim()
             val firebaseAuth = FirebaseAuth.getInstance()
+            unregisterPreviousAccountIfSwitching(context, cleanEmail)
             val authResult = firebaseAuth.signInWithEmailAndPassword(cleanEmail, password).await()
             val firebaseUser = authResult.user ?: throw Exception("User is null after sign in")
 
@@ -200,6 +238,7 @@ object GoogleAuthManager {
      * Firebase Email and Password Account Creation (Signup)
      */
     suspend fun createUserWithEmailAndPassword(
+        context: Context,
         email: String,
         password: String,
         displayName: String? = null
@@ -207,6 +246,7 @@ object GoogleAuthManager {
         try {
             val cleanEmail = email.trim()
             val firebaseAuth = FirebaseAuth.getInstance()
+            unregisterPreviousAccountIfSwitching(context, cleanEmail)
             val authResult = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, password).await()
             val firebaseUser = authResult.user ?: throw Exception("User is null after account creation")
 
@@ -284,14 +324,22 @@ object GoogleAuthManager {
     /**
      * Signs out from Firebase and clears Android Credential Manager session
      */
-    suspend fun signOut(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun signOut(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            // Firebase sign-out is the authoritative session change. Clear the
+            // Credential Manager state as best effort without undoing that result.
             FirebaseAuth.getInstance().signOut()
-            val credentialManager = CredentialManager.create(context)
-            credentialManager.clearCredentialState(ClearCredentialStateRequest())
-            Log.d(TAG, "Successfully signed out from Firebase & Credential Manager")
+            runCatching {
+                val credentialManager = CredentialManager.create(context)
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            }.onFailure { error ->
+                Log.w(TAG, "Firebase signed out, but Credential Manager cleanup failed: ${error.message}", error)
+            }
+            Log.d(TAG, "Successfully signed out from Firebase")
+            Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error during sign out: ${e.message}", e)
+            Log.e(TAG, "Error during Firebase sign out: ${e.message}", e)
+            Result.failure(e)
         }
     }
 

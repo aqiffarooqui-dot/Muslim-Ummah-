@@ -22,14 +22,18 @@ import com.example.ui.components.AuthDialog
 import com.example.ui.components.PaywallModal
 import com.example.ui.screens.*
 import com.example.ui.viewmodel.MuslimViewModel
+import com.example.data.feature.FeatureControlManager
+import com.example.data.feature.FeatureStatus
+import com.example.data.subscription.PlayBillingManager
 
 sealed class Screen(val route: String, val label: String, val selectedIcon: ImageVector, val unselectedIcon: ImageVector) {
-    // 5 Recommended Main Navigation Tabs
+    // 6 Main Navigation Tabs
     object Home : Screen("home", "Home", Icons.Filled.Home, Icons.Outlined.Home)
     object Quran : Screen("quran", "Quran", Icons.Filled.MenuBook, Icons.Outlined.MenuBook)
     object Hadith : Screen("hadith", "Hadith", Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks)
     object Prayer : Screen("prayer", "Prayer", Icons.Filled.AccessTimeFilled, Icons.Outlined.AccessTime)
     object More : Screen("more", "More", Icons.Filled.Widgets, Icons.Outlined.Widgets)
+    object Ramadan : Screen("ramadan", "Ramadan", Icons.Filled.NightsStay, Icons.Outlined.NightsStay)
 
     // Sub-screens
     object Qibla : Screen("qibla", "Qibla", Icons.Filled.Explore, Icons.Outlined.Explore)
@@ -41,7 +45,8 @@ sealed class Screen(val route: String, val label: String, val selectedIcon: Imag
     object Calendar : Screen("calendar", "Calendar", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth)
     object Settings : Screen("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
     object Admin : Screen("admin", "Admin", Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings)
-    object FastingQada : Screen("fasting_qada", "Ramadan", Icons.Filled.Restaurant, Icons.Outlined.Restaurant)
+    object AdminAnnouncements : Screen("admin_announcements", "Announcements", Icons.Filled.Campaign, Icons.Filled.Campaign)
+    object FastingQada : Screen("fasting_qada", "Qada Tracker", Icons.Filled.Restaurant, Icons.Outlined.Restaurant)
 }
 
 @Composable
@@ -55,6 +60,7 @@ fun MainAppScreen(
     val tasbihHistory by viewModel.tasbihHistory.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val allUsers by viewModel.allUsers.collectAsStateWithLifecycle()
+    val appFeatures by FeatureControlManager.features.collectAsStateWithLifecycle()
     val activeAnnouncement by com.example.data.announcement.AnnouncementManager.activeAnnouncement.collectAsStateWithLifecycle()
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
@@ -93,6 +99,14 @@ fun MainAppScreen(
         )
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showStatus("Notifications are disabled. Enable them in Android app settings to receive reminders.")
+        }
+    }
+
     // Root Navigation Protection: Mandatory Authentication via Firebase
     if (uiState.currentUser == null) {
         LoginScreen(
@@ -118,9 +132,26 @@ fun MainAppScreen(
         return
     }
 
+    LaunchedEffect(uiState.currentUser?.uid) {
+        if (!uiState.currentUser?.uid.isNullOrBlank()) {
+            // Retry restoration after Firebase sign-in so Play purchases are
+            // verified against the correct Muslim Ummah account.
+            PlayBillingManager.restorePurchases { _, _ -> }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // System Back Handler
     BackHandler(enabled = currentScreen != Screen.Home) {
         currentScreen = when (currentScreen) {
+            Screen.AdminAnnouncements -> Screen.Admin
             Screen.AiAssistant, Screen.MyJourney, Screen.Tasbih, Screen.Duas, Screen.NamesOfAllah, Screen.Calendar, Screen.Settings, Screen.Admin, Screen.FastingQada -> Screen.More
             Screen.Qibla -> Screen.Prayer
             else -> Screen.Home
@@ -130,7 +161,7 @@ fun MainAppScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.More)
+            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.Ramadan, Screen.More)
             NavigationBar(
                 modifier = Modifier
                     .testTag("bottom_nav_bar")
@@ -149,8 +180,10 @@ fun MainAppScreen(
                             Screen.Calendar,
                             Screen.Settings,
                             Screen.Admin,
+                            Screen.AdminAnnouncements,
                             Screen.FastingQada
                         )
+                        Screen.Ramadan -> currentScreen == Screen.Ramadan
                         Screen.Prayer -> currentScreen in listOf(Screen.Prayer, Screen.Qibla)
                         else -> currentScreen == screen
                     }
@@ -176,6 +209,28 @@ fun MainAppScreen(
             label = "screen_transition",
             modifier = Modifier.padding(innerPadding)
         ) { screen ->
+            val controlledId = when (screen) {
+                Screen.Home -> "home"
+                Screen.Settings -> "settings"
+                Screen.Quran -> "quran"
+                Screen.Hadith -> "hadith"
+                Screen.Prayer -> "prayer_times"
+                Screen.Qibla -> "qibla"
+                Screen.Ramadan -> "ramadan"
+                Screen.AiAssistant -> "ai"
+                Screen.MyJourney -> "journey"
+                Screen.Tasbih -> "tasbih"
+                Screen.Duas -> "duas"
+                Screen.NamesOfAllah -> "names"
+                Screen.Calendar -> "calendar"
+                Screen.FastingQada -> "qada"
+                Screen.AdminAnnouncements -> "announcements"
+                else -> null
+            }
+            val controlledFeature = appFeatures.firstOrNull { it.id == controlledId }
+            if (controlledFeature != null && controlledFeature.status != FeatureStatus.ENABLED) {
+                FeatureUnavailableScreen(featureName = controlledFeature.title, status = controlledFeature.status)
+            } else {
             when (screen) {
                 Screen.Home -> HomeScreen(
                     uiState = uiState,
@@ -203,33 +258,7 @@ fun MainAppScreen(
                     onOpenPaywall = { viewModel.showPaywall("Muslim Ummah Premium") },
                     onOpenAuth = { showAuthDialog = true }
                 )
-                Screen.Quran -> QuranScreen(
-                    uiState = uiState,
-                    audioState = audioState,
-                    onSearchChange = { viewModel.setQuranSearch(it) },
-                    onPlaySurah = { viewModel.playSurahAudio(it) },
-                    onPauseAudio = { viewModel.audioPlayer.pause() },
-                    onResumeAudio = { viewModel.audioPlayer.resume() },
-                    onPlayNextSurah = { viewModel.playNextSurah() },
-                    onPlayPreviousSurah = { viewModel.playPreviousSurah() },
-                    onSeekAudio = { viewModel.seekAudio(it) },
-                    onSetAudioRepeat = { viewModel.setAudioRepeat(it) },
-                    onStopAudio = { viewModel.audioPlayer.stop() },
-                    onSelectReciter = { viewModel.setReciter(it) },
-                    onToggleBookmark = { type, ref, sec, title, sub ->
-                        viewModel.toggleBookmark(type, ref, sec, title, sub)
-                    },
-                    isBookmarked = { type, ref, sec ->
-                        viewModel.isItemBookmarked(type, ref, sec)
-                    },
-                    onSaveReadingPosition = { surahNum, ayahNum, surahName ->
-                        viewModel.saveQuranReadingPosition(surahNum, ayahNum, surahName)
-                    },
-                    onAddNote = { surahNum, ayahNum, surahName, text ->
-                        viewModel.addQuranNote(surahNum, ayahNum, surahName, text)
-                    },
-                    onShowPaywall = { viewModel.showPaywall(it) }
-                )
+                Screen.Quran -> QuranComingSoonScreen()
                 Screen.Hadith -> HadithScreen(
                     uiState = uiState,
                     onToggleBookmark = { type, ref, sec, title, sub ->
@@ -258,6 +287,7 @@ fun MainAppScreen(
                     onSetOffset = { viewModel.setCompassOffset(it) },
                     onResetOffset = { viewModel.resetCompassCalibration() }
                 )
+                Screen.Ramadan -> RamadanScreen(uiState = uiState)
                 Screen.More -> MoreHubScreen(
                     uiState = uiState,
                     onNavigate = { route ->
@@ -278,10 +308,7 @@ fun MainAppScreen(
                     },
                     onOpenPaywall = { viewModel.showPaywall("Muslim Ummah Premium") }
                 )
-                Screen.AiAssistant -> MuslimUmmahAiScreen(
-                    uiState = uiState,
-                    onShowPaywall = { viewModel.showPaywall(it) }
-                )
+                Screen.AiAssistant -> AiComingSoonScreen()
                 Screen.MyJourney -> MyJourneyScreen(
                     uiState = uiState,
                     tasbihHistory = tasbihHistory,
@@ -335,8 +362,12 @@ fun MainAppScreen(
                         viewModel.addNewUserByAdmin(email, name, isPrem, plan)
                     },
                     onSearchChange = { viewModel.setAdminUserSearch(it) },
-                    onFilterPlanChange = { viewModel.setAdminFilterPlan(it) }
+                    onFilterPlanChange = { viewModel.setAdminFilterPlan(it) },
+                    onManageAnnouncements = { currentScreen = Screen.AdminAnnouncements },
+                    appFeatures = appFeatures,
+                    onFeatureStatusChange = { id, status -> viewModel.updateFeatureStatus(id, status) }
                 )
+                Screen.AdminAnnouncements -> AdminAnnouncementsScreen(uiState = uiState)
                 Screen.Settings -> SettingsScreen(
                     uiState = uiState,
                     onSelectCity = { viewModel.setCity(it) },
@@ -349,8 +380,12 @@ fun MainAppScreen(
                     onRestorePurchases = { viewModel.restorePurchases() },
                     onSelectReciter = { viewModel.setReciter(it) },
                     onSelectAdhan = { viewModel.setAdhanSound(it) },
+                    onSetPrayerNotifications = { viewModel.setPrayerNotificationsEnabled(it) },
+                    onSetDailyReminders = { quran, hadith, dua -> viewModel.setDailyReminderPreferences(quran, hadith, dua) },
+                    onSetTahajjudReminder = { viewModel.setTahajjudReminderEnabled(it) },
                     onSignOut = { viewModel.signOutUser(context) }
                 )
+            }
             }
         }
     }
@@ -418,5 +453,69 @@ fun MainAppScreen(
                 viewModel.triggerManualCloudSync()
             }
         )
+    }
+}
+
+
+@Composable
+private fun QuranComingSoonScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MenuBook,
+                    contentDescription = "Quran feature",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(22.dp).size(42.dp)
+                )
+            }
+            Text(
+                text = "Quran",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = "COMING SOON",
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Text(
+                text = "The Quran experience is being carefully reviewed. It will return after the complete text and translations are verified.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun FeatureUnavailableScreen(featureName: String, status: FeatureStatus) {
+    val comingSoon = status == FeatureStatus.COMING_SOON
+    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(if (comingSoon) Icons.Outlined.Schedule else Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(featureName, style = MaterialTheme.typography.headlineSmall)
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(if (comingSoon) "COMING SOON" else "TEMPORARILY UNAVAILABLE", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
+            }
+            Text(if (comingSoon) "This feature is being prepared. Please check back in a future update." else "This feature has been temporarily disabled by the app administrator.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

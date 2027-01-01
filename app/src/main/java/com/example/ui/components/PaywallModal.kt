@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.subscription.BillingConnectionState
 import com.example.data.subscription.PlayBillingManager
+import com.example.data.subscription.PlayPurchaseVerifier
 import com.example.data.subscription.SubscriptionPlanConfig
 import com.example.data.subscription.SubscriptionPricingManager
 import com.example.ui.theme.EmeraldPrimary
@@ -50,12 +51,20 @@ fun PaywallModal(
     val playProducts by PlayBillingManager.availableProducts.collectAsState()
     val billingStatusMsg by PlayBillingManager.billingStatusMessage.collectAsState()
     val isPurchasing by PlayBillingManager.isPurchasing.collectAsState()
+    var purchaseVerificationReady by remember { mutableStateOf(false) }
+    var verificationCheckComplete by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        purchaseVerificationReady = runCatching { PlayPurchaseVerifier.isConfigured() }.getOrDefault(false)
+        verificationCheckComplete = true
+    }
 
     var selectedPlanId by remember(availablePlans) {
         mutableStateOf(availablePlans.find { it.id == "plan_1_year" }?.id ?: availablePlans.firstOrNull()?.id ?: "plan_1_month")
     }
 
     val selectedPlan = availablePlans.find { it.id == selectedPlanId } ?: availablePlans.firstOrNull()
+    val selectedPlayProduct = selectedPlan?.googlePlayProductId?.let { playProducts[it] }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -99,7 +108,7 @@ fun PaywallModal(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Elevate your sacred worship with verified tools, audio downloads and an ad-free experience.",
+                text = "Unlock additional worship tools, supported cloud sync, premium themes and an ad-free experience.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -123,7 +132,7 @@ fun PaywallModal(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 7 Real Feature Capabilities
+            // Premium capabilities currently available in the app.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,13 +141,11 @@ fun PaywallModal(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BenefitItem("1. 100% Ad-Free Sacred Atmosphere")
-                BenefitItem("2. Muslim Ummah AI: Source-verified Islamic assistant with citations")
-                BenefitItem("3. Advanced Quran Tools: Memorization mode, Khatam planner & Ayah repeat loops")
-                BenefitItem("4. Holy Sanctuary Recitations: Mishary, Sudais, Shuraim & Al-Ghamdi")
-                BenefitItem("5. Complete Hadith Library: Kutub al-Sittah & cross-language search")
-                BenefitItem("6. Cloud Sync: Reading positions, notes and bookmarks across devices")
-                BenefitItem("7. Premium Themes: Imperial Gold, Sacred Green, OLED Dark & Paper White")
+                BenefitItem("1. Premium themes and visual customization")
+                BenefitItem("2. Source-aware AI assistant with cautious, limited guidance")
+                BenefitItem("3. Advanced fasting and Qada tracking tools")
+                BenefitItem("4. Custom Dhikr routines and Tasbih history")
+                BenefitItem("5. Supported cloud sync for notes and bookmarks")
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -152,7 +159,7 @@ fun PaywallModal(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // The 5 Official Plans in a Horizontal Selector
+            // The 4 configured Google Play subscription plans
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -178,7 +185,9 @@ fun PaywallModal(
                         onSubscribe(activity, selectedPlan.id)
                     }
                 },
-                enabled = !isPurchasing && selectedPlan != null,
+                enabled = !isPurchasing && selectedPlan != null &&
+                    selectedPlayProduct != null && billingState is BillingConnectionState.Connected &&
+                    verificationCheckComplete && purchaseVerificationReady,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -193,9 +202,7 @@ fun PaywallModal(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    val displayPrice = selectedPlan?.let { plan ->
-                        plan.googlePlayProductId?.let { playProducts[it]?.formattedPrice } ?: plan.formattedPrice
-                    } ?: "₹129"
+                    val displayPrice = selectedPlayProduct?.formattedPrice ?: "Price unavailable"
 
                     Text(
                         text = "Subscribe via Google Play • $displayPrice",
@@ -204,6 +211,24 @@ fun PaywallModal(
                         color = Color.White
                     )
                 }
+            }
+
+            if (verificationCheckComplete && !purchaseVerificationReady) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Secure Google Play verification is not configured yet. Checkout is temporarily unavailable.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            } else if (!verificationCheckComplete) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Checking secure purchase verification…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -216,6 +241,7 @@ fun PaywallModal(
             ) {
                 TextButton(
                     onClick = onRestorePurchases,
+                    enabled = verificationCheckComplete && purchaseVerificationReady,
                     modifier = Modifier.testTag("restore_purchases_btn")
                 ) {
                     Icon(
@@ -344,7 +370,7 @@ private fun PlanSelectionCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = playPrice ?: plan.formattedPrice,
+                text = playPrice ?: "Price unavailable",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = EmeraldPrimary

@@ -1,5 +1,6 @@
 package com.example.ui.util
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,14 +8,20 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.model.CalculationMethod
 import com.example.data.model.DailyPrayerTimes
+import com.example.data.model.JuristicMethod
 import com.example.data.model.PrayerCalculator
 import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,16 +30,25 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         val reminderType = intent.getStringExtra("REMINDER_TYPE") ?: "ADHAN"
 
         if (reminderType == "DAILY_QURAN") {
-            PrayerNotificationManager.showDailyReminder(
-                context,
-                "Quran Reminder",
-                "Have you recited your daily portion of the Holy Quran today? 'Indeed, this Quran guides to that which is most suitable.'"
-            )
+            // Quran reminders are intentionally disabled while the Quran feature is Coming Soon.
+            return
         } else if (reminderType == "DAILY_HADITH") {
             PrayerNotificationManager.showDailyReminder(
                 context,
                 "Daily Hadith",
                 "The Prophet (ﷺ) said: 'The best among you are those who learn the Quran and teach it.' (Sahih al-Bukhari)"
+            )
+        } else if (reminderType == "DAILY_DUA") {
+            PrayerNotificationManager.showDailyReminder(
+                context,
+                "Daily Dua Reminder",
+                "Take a moment for dhikr and supplication. Verify dua wording and references in a trusted source."
+            )
+        } else if (reminderType == "TAHAJJUD") {
+            PrayerNotificationManager.showDailyReminder(
+                context,
+                "Tahajjud Reminder",
+                "A gentle reminder: prepare for voluntary night prayer before Fajr."
             )
         } else {
             PrayerNotificationManager.showPrayerNotification(context, prayerName, arabicName)
@@ -43,18 +59,75 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
-            intent.action == Intent.ACTION_TIME_CHANGED
+            intent.action == Intent.ACTION_TIME_CHANGED ||
+            intent.action == Intent.ACTION_DATE_CHANGED ||
+            intent.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
         ) {
             Log.i("BootReceiver", "Device rebooted or timezone changed. Rescheduling prayer alarms.")
-            val defaultCity = PrayerCalculator.POPULAR_CITIES.first()
-            val times = PrayerCalculator.calculateTimes(
-                calendar = Calendar.getInstance(),
-                latitude = defaultCity.latitude,
-                longitude = defaultCity.longitude,
-                timezoneOffsetHours = defaultCity.timezoneOffsetHours
+            val prefs = context.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            val savedCity = PrayerCalculator.POPULAR_CITIES.firstOrNull {
+                it.name == prefs.getString("city_name", null) &&
+                    it.country == prefs.getString("city_country", null)
+            }
+            val latitude = prefs.getFloat("city_latitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).latitude.toFloat()).toDouble()
+            val longitude = prefs.getFloat("city_longitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).longitude.toFloat()).toDouble()
+            val timezoneOffset = prefs.getFloat("city_timezone_offset", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).timezoneOffsetHours.toFloat()).toDouble()
+            val timezoneId = prefs.getString("city_timezone_id", savedCity?.timezoneId)
+            val offsetMinutes = (timezoneOffset * 60.0).toInt()
+            val sign = if (offsetMinutes >= 0) "+" else "-"
+            val absoluteOffset = kotlin.math.abs(offsetMinutes)
+            val fixedOffsetZone = String.format(
+                Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60
             )
-            PrayerNotificationManager.schedulePrayerNotifications(context, times, true)
+            val cityTimeZone = timezoneId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { TimeZone.getTimeZone(it) }
+                ?: TimeZone.getTimeZone(fixedOffsetZone)
+            val prayerDayNoon = (Calendar.getInstance(cityTimeZone)).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val effectiveTimezoneOffset = cityTimeZone.getOffset(prayerDayNoon.timeInMillis).toDouble() /
+                (1000.0 * 60.0 * 60.0)
+            val method = runCatching {
+                CalculationMethod.valueOf(prefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
+            }.getOrDefault(CalculationMethod.KARACHI)
+            val juristic = runCatching {
+                JuristicMethod.valueOf(prefs.getString("juristic_method", JuristicMethod.HANAFI.name) ?: JuristicMethod.HANAFI.name)
+            }.getOrDefault(JuristicMethod.HANAFI)
+            val times = PrayerCalculator.calculateTimes(
+                calendar = Calendar.getInstance(cityTimeZone),
+                latitude = latitude,
+                longitude = longitude,
+                timezoneOffsetHours = effectiveTimezoneOffset,
+                method = method,
+                juristic = juristic,
+                timezoneId = cityTimeZone.id
+            )
+            PrayerNotificationManager.schedulePrayerNotifications(
+                context,
+                times,
+                prefs.getBoolean("prayer_notifications_enabled", true)
+            )
+            PrayerNotificationManager.scheduleDailyReminders(
+                context,
+                false,
+                prefs.getBoolean("daily_hadith_reminder_enabled", true),
+                prefs.getBoolean("daily_dua_reminder_enabled", true)
+            )
+            PrayerNotificationManager.scheduleTahajjudReminder(
+                context,
+                times.fajr.timeMillis,
+                prefs.getBoolean("tahajjud_reminder_enabled", false),
+                latitude,
+                longitude,
+                effectiveTimezoneOffset,
+                cityTimeZone.id
+            )
         }
     }
 }
@@ -83,7 +156,7 @@ object PrayerNotificationManager {
                 "Daily Islamic Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Daily inspirational reminders for Quran reading and prophetic Hadith contemplation."
+                description = "Daily Hadith and Dua reminders."
             }
 
             notificationManager.createNotificationChannel(prayerChannel)
@@ -92,6 +165,10 @@ object PrayerNotificationManager {
     }
 
     fun showPrayerNotification(context: Context, prayerName: String, arabicName: String) {
+        if (!canPostNotifications(context)) {
+            Log.w(TAG, "Skipping prayer notification because POST_NOTIFICATIONS permission is not granted.")
+            return
+        }
         createNotificationChannels(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -118,6 +195,10 @@ object PrayerNotificationManager {
     }
 
     fun showDailyReminder(context: Context, title: String, message: String) {
+        if (!canPostNotifications(context)) {
+            Log.w(TAG, "Skipping reminder because POST_NOTIFICATIONS permission is not granted.")
+            return
+        }
         createNotificationChannels(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -144,17 +225,36 @@ object PrayerNotificationManager {
         notificationManager.notify(title.hashCode(), notification)
     }
 
+    private fun canPostNotifications(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun schedulePrayerNotifications(context: Context, prayerTimes: DailyPrayerTimes, enabled: Boolean) {
         createNotificationChannels(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
-        val prayersToSchedule = listOf(
-            prayerTimes.fajr,
-            prayerTimes.dhuhr,
-            prayerTimes.asr,
-            prayerTimes.maghrib,
-            prayerTimes.isha
-        )
+        val prayersToSchedule = buildList {
+            addAll(
+                listOf(
+                    prayerTimes.fajr,
+                    prayerTimes.dhuhr,
+                    prayerTimes.asr,
+                    prayerTimes.maghrib,
+                    prayerTimes.isha
+                )
+            )
+            // After Isha, today's five Salah times are all in the past. Keep
+            // tomorrow's Fajr alarm armed so it still fires if the app/device
+            // does not run its midnight reschedule callback.
+            if (prayerTimes.nextPrayer.name == "Fajr" &&
+                prayerTimes.nextPrayer.timeMillis > prayerTimes.isha.timeMillis
+            ) {
+                add(prayerTimes.nextPrayer)
+            }
+        }.distinctBy { it.name to it.timeMillis }
 
         val now = System.currentTimeMillis()
 
@@ -194,76 +294,128 @@ object PrayerNotificationManager {
         }
     }
 
-    fun scheduleDailyReminders(context: Context, quranEnabled: Boolean, hadithEnabled: Boolean) {
+    fun scheduleDailyReminders(
+        context: Context,
+        quranEnabled: Boolean,
+        hadithEnabled: Boolean,
+        duaEnabled: Boolean = false
+    ) {
         createNotificationChannels(context)
+        // Quran is intentionally disabled until its content verification is complete.
+        // Always cancel any previously scheduled Quran reminder, even if an older
+        // preference or caller still passes true.
+        scheduleDailyReminder(context, false, 9, 0, 9001, "DAILY_QURAN")
+        scheduleDailyReminder(context, hadithEnabled, 20, 0, 9002, "DAILY_HADITH")
+        scheduleDailyReminder(context, duaEnabled, 12, 0, 9004, "DAILY_DUA")
+    }
+
+    private fun scheduleDailyReminder(
+        context: Context,
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+        requestCode: Int,
+        reminderType: String
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-
-        // 1. Daily Quran reminder at 09:00 AM
-        val quranIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
-            putExtra("REMINDER_TYPE", "DAILY_QURAN")
+        val reminderIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+            putExtra("REMINDER_TYPE", reminderType)
         }
-        val quranPendingIntent = PendingIntent.getBroadcast(
+        val pendingIntent = PendingIntent.getBroadcast(
             context,
-            9001,
-            quranIntent,
+            requestCode,
+            reminderIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        if (!quranEnabled) {
-            alarmManager.cancel(quranPendingIntent)
-        } else {
-            val calendar = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 9)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
-            }
-            try {
-                alarmManager.setInexactRepeating(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
-                    AlarmManager.INTERVAL_DAY,
-                    quranPendingIntent
-                )
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not set repeating Quran reminder: ${e.message}")
-            }
+        if (!enabled) {
+            alarmManager.cancel(pendingIntent)
+            return
         }
-
-        // 2. Daily Hadith reminder at 08:00 PM
-        val hadithIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
-            putExtra("REMINDER_TYPE", "DAILY_HADITH")
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
-        val hadithPendingIntent = PendingIntent.getBroadcast(
+        try {
+            alarmManager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                calendar.timeInMillis,
+                AlarmManager.INTERVAL_DAY,
+                pendingIntent
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not schedule $reminderType: ${e.message}")
+        }
+    }
+
+    fun scheduleTahajjudReminder(
+        context: Context,
+        fajrMillis: Long,
+        enabled: Boolean,
+        latitude: Double,
+        longitude: Double,
+        timezoneOffsetHours: Double,
+        timezoneId: String? = null
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+            putExtra("REMINDER_TYPE", "TAHAJJUD")
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
             context,
-            9002,
-            hadithIntent,
+            9003,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        if (!hadithEnabled) {
-            alarmManager.cancel(hadithPendingIntent)
-        } else {
-            val calendar = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 20)
+        if (!enabled) {
+            alarmManager.cancel(pendingIntent)
+            return
+        }
+        val reminderOffset = 30L * 60L * 1000L
+        var triggerAt = fajrMillis - reminderOffset
+        if (triggerAt <= System.currentTimeMillis()) {
+            val cityTimeZone = timezoneId?.takeIf { it.isNotBlank() }
+                ?.let { TimeZone.getTimeZone(it) }
+                ?: TimeZone.getTimeZone(String.format(
+                    Locale.US, "GMT%s%02d:%02d",
+                    if (timezoneOffsetHours >= 0) "+" else "-",
+                    kotlin.math.abs((timezoneOffsetHours * 60.0).toInt()) / 60,
+                    kotlin.math.abs((timezoneOffsetHours * 60.0).toInt()) % 60
+                ))
+            val tomorrow = Calendar.getInstance(cityTimeZone).apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+            val tomorrowNoon = (tomorrow.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
+                set(Calendar.MILLISECOND, 0)
             }
+            val tomorrowOffset = cityTimeZone.getOffset(tomorrowNoon.timeInMillis).toDouble() /
+                (1000.0 * 60.0 * 60.0)
+            triggerAt = PrayerCalculator.calculateTimes(
+                calendar = tomorrow,
+                latitude = latitude,
+                longitude = longitude,
+                timezoneOffsetHours = tomorrowOffset,
+                timezoneId = cityTimeZone.id
+            ).fajr.timeMillis - reminderOffset
+        }
+        if (triggerAt > System.currentTimeMillis()) {
             try {
-                alarmManager.setInexactRepeating(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
-                    AlarmManager.INTERVAL_DAY,
-                    hadithPendingIntent
-                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                }
+            } catch (e: SecurityException) {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
             } catch (e: Exception) {
-                Log.w(TAG, "Could not set repeating Hadith reminder: ${e.message}")
+                Log.w(TAG, "Could not schedule Tahajjud reminder: ${e.message}")
             }
         }
     }
+
 }

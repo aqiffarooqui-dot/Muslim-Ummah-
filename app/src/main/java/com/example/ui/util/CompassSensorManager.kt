@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.GeomagneticField
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +28,7 @@ class CompassSensorManager(context: Context) : SensorEventListener {
     val accuracyFlow: StateFlow<Int> = _accuracyFlow.asStateFlow()
 
     private var manualOffsetDegrees: Float = 0f
+    private var magneticDeclinationDegrees: Float = 0f
 
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
@@ -39,6 +41,18 @@ class CompassSensorManager(context: Context) : SensorEventListener {
 
     fun setCalibrationOffset(offset: Float) {
         manualOffsetDegrees = offset
+    }
+
+    fun setLocation(latitude: Double, longitude: Double) {
+        if (!latitude.isFinite() || !longitude.isFinite() ||
+            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+        ) return
+        magneticDeclinationDegrees = GeomagneticField(
+            latitude.toFloat(),
+            longitude.toFloat(),
+            0f,
+            System.currentTimeMillis()
+        ).declination
     }
 
     fun getCalibrationOffset(): Float = manualOffsetDegrees
@@ -69,7 +83,7 @@ class CompassSensorManager(context: Context) : SensorEventListener {
                 SensorManager.getOrientation(rotationMatrix, orientationAngles)
                 val azimuthInRadians = orientationAngles[0]
                 val azimuthInDegrees = Math.toDegrees(azimuthInRadians.toDouble()).toFloat()
-                val normalizedAzimuth = (azimuthInDegrees + manualOffsetDegrees + 360f) % 360f
+                val normalizedAzimuth = (azimuthInDegrees + magneticDeclinationDegrees + manualOffsetDegrees + 360f) % 360f
                 updateSmoothAzimuth(normalizedAzimuth)
             }
             Sensor.TYPE_ACCELEROMETER -> {
@@ -92,7 +106,7 @@ class CompassSensorManager(context: Context) : SensorEventListener {
                 SensorManager.getOrientation(rotationMatrix, orientationAngles)
                 val azimuthInRadians = orientationAngles[0]
                 val azimuthInDegrees = Math.toDegrees(azimuthInRadians.toDouble()).toFloat()
-                val normalizedAzimuth = (azimuthInDegrees + manualOffsetDegrees + 360f) % 360f
+                val normalizedAzimuth = (azimuthInDegrees + magneticDeclinationDegrees + manualOffsetDegrees + 360f) % 360f
                 updateSmoothAzimuth(normalizedAzimuth)
             }
         }

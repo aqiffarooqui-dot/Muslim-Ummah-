@@ -3,6 +3,10 @@ package com.example
 import android.app.Application
 import android.util.Log
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.messaging.FirebaseMessaging
+import com.example.data.notification.FcmTokenRegistrar
+import com.example.data.notification.FcmNotificationChannel
 
 class MuslimUmmahApplication : Application() {
     override fun onCreate() {
@@ -13,6 +17,23 @@ class MuslimUmmahApplication : Application() {
                 Log.d("MuslimUmmahApp", "FirebaseApp initialized successfully in Application.onCreate")
             } else {
                 Log.d("MuslimUmmahApp", "FirebaseApp already initialized by content provider")
+            }
+            // Register FCM token whenever a user is signed in, including app relaunches.
+            FirebaseAuth.getInstance().addAuthStateListener { auth ->
+                val uid = auth.currentUser?.uid
+                if (uid == null) {
+                    // Token cleanup must happen before FirebaseAuth.signOut(), while
+                    // owner-only Firestore rules still authorize deleting this device's
+                    // registration. signOutUser() performs that awaited cleanup.
+                    return@addAuthStateListener
+                }
+                FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        FcmTokenRegistrar.register(this, uid, token)
+                    }
+                    .addOnFailureListener { error ->
+                        Log.w("MuslimUmmahApp", "Could not obtain FCM token: ${error.message}")
+                    }
             }
             // Initialize real Google Play Billing architecture safely
             com.example.data.subscription.PlayBillingManager.initialize(this)

@@ -46,10 +46,10 @@ fun MuslimUmmahAiScreen(
         mutableStateListOf(
             AiMessage(
                 sender = "AI",
-                text = "As-salamu 'alaykum wa rahmatullah. I am Muslim Ummah AI, your Islamic companion grounded in verified Quranic verses and authentic Hadith traditions. Ask me any question regarding Salah, Zakat, fasting, Duas, or theology.",
+                text = "As-salamu 'alaykum wa rahmatullah. I am Muslim Ummah AI, a limited Islamic learning companion. I can help with general questions about Salah, Zakat, fasting, and Duas. References are shown only when verified; for personal religious rulings, please consult a trusted scholar.",
                 mode = AiMode.GENERAL,
-                quranCitations = listOf("Surah An-Nahl (16:43): 'Ask the people of the message if you do not know.'"),
-                hadithCitations = listOf("Sahih al-Bukhari: 'Seeking knowledge is an obligation upon every Muslim.'")
+                quranCitations = emptyList(),
+                hadithCitations = emptyList()
             )
         )
     }

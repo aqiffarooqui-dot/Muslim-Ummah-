@@ -2,17 +2,20 @@ name: Android CI / CD - Build APK
 
 on:
   push:
+    # Open pull requests already run CI on synchronize; avoid duplicate push/PR builds.
     branches: [ '**' ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ '**' ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Normalize push and pull-request refs to the same branch name so one commit
+  # does not occupy two runners with duplicate builds.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -40,15 +43,14 @@ jobs:
             cp .env.example .env
           fi
 
-      - name: Restore Stable Debug Keystore
+      - name: Restore stable CI debug signing key
         uses: actions/cache@v4
         with:
           path: debug.keystore
           key: muslim-ummah-debug-keystore-v1
-      - name: Generate Debug Keystore if Missing
+      - name: Generate debug signing key if missing
         run: |
           if [ ! -f debug.keystore ]; then
-            echo "Generating debug keystore (first run only)..."
             keytool -genkey -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
@@ -56,6 +58,10 @@ jobs:
           fi
           echo "Debug signing SHA-1:"
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -m1 "SHA1:"
+      - name: Validate Apps Script relay source
+        run: |
+          node --check < apps-script/Code.gs
+          node -e "JSON.parse(require('fs').readFileSync('apps-script/appsscript.json', 'utf8'))"
 
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest --continue
@@ -65,24 +71,46 @@ jobs:
 
       - name: Verify Generated APK
         run: |
-          echo "Generated APK files:"
-          ls -lh app/build/outputs/apk/debug/
+          set -euo pipefail
+          APK_PATH="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          echo "Verifying $APK_PATH"
+          ls -lh "$APK_PATH"
+          unzip -t "$APK_PATH" >/dev/null
+
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_DIR"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK_DIR/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          "$AAPT" dump badging "$APK_PATH" | grep -F "package: name='com.aistudio.muslimpro.mupv'"
 
       - name: Upload Debug APK to GitHub Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MuslimPro-Debug-APK
+          name: Muslim-Ummah-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
       - name: Check for Release Signing Secrets
         id: check_release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "has_release_secrets=true" >> $GITHUB_OUTPUT
           else
             echo "has_release_secrets=false" >> $GITHUB_OUTPUT
-            echo "Release secrets not provided. Skipping release signing."
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] || [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+              echo "::error::A release was requested, but one or more signing secrets are missing. Configure KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD before publishing."
+              exit 1
+            fi
+            echo "Release signing secrets are not configured. CI debug build will continue; no release APK will be published."
           fi
 
       - name: Build Release APK (if secrets provided)
@@ -99,25 +127,43 @@ jobs:
           fi
           ./gradlew assembleRelease --stacktrace
 
+      - name: Verify Signed Release APK
+        if: steps.check_release.outputs.has_release_secrets == 'true'
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          echo "Verifying signed release: $APK_PATH"
+          ls -lh "$APK_PATH"
+          unzip -t "$APK_PATH" >/dev/null
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_DIR"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK_DIR/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          "$AAPT" dump badging "$APK_PATH" | grep -F "package: name='com.aistudio.muslimpro.mupv'"
+          "$AAPT" dump badging "$APK_PATH" | grep -F "versionName='1.0.1-beta.1'"
+
       - name: Upload Release APK to GitHub Artifacts
         if: steps.check_release.outputs.has_release_secrets == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: MuslimPro-Release-APK
+          name: Muslim-Ummah-Release-APK
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Releases (on tag or manual trigger)
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        if: steps.check_release.outputs.has_release_secrets == 'true' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest-build' }}
-          name: Muslim Ummah ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest Build' }}
+          name: Muslim Ummah Beta ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest Build' }}
           draft: false
-          prerelease: false
+          prerelease: true
           generate_release_notes: true
           files: |
-            app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

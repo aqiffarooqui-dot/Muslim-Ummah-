@@ -17,10 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.app.NotificationManagerCompat
 import com.example.data.model.CalculationMethod
 import com.example.data.model.CityLocation
 import com.example.data.model.JuristicMethod
@@ -44,6 +49,9 @@ fun SettingsScreen(
     onRestorePurchases: () -> Unit = {},
     onSelectReciter: (String) -> Unit = {},
     onSelectAdhan: (String) -> Unit = {},
+    onSetPrayerNotifications: (Boolean) -> Unit = {},
+    onSetDailyReminders: (Boolean, Boolean, Boolean) -> Unit = { _, _, _ -> },
+    onSetTahajjudReminder: (Boolean) -> Unit = {},
     onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -55,12 +63,46 @@ fun SettingsScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
 
-    // Notification Toggles State
-    var prayerNotifsEnabled by remember { mutableStateOf(true) }
-    var dailyQuranReminder by remember { mutableStateOf(true) }
-    var dailyHadithReminder by remember { mutableStateOf(true) }
-    var dailyDuaReminder by remember { mutableStateOf(true) }
-    var tahajjudReminder by remember { mutableStateOf(false) }
+    // Notification preferences persist across screen recreation and device restarts.
+    val context = LocalContext.current
+    val notificationPrefs = remember(context) {
+        context.getSharedPreferences("muslim_ummah_prayer", android.content.Context.MODE_PRIVATE)
+    }
+    var prayerNotifsEnabled by remember { mutableStateOf(notificationPrefs.getBoolean("prayer_notifications_enabled", true)) }
+    var dailyQuranReminder by remember { mutableStateOf(false) }
+    var dailyHadithReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_hadith_reminder_enabled", true)) }
+    var dailyDuaReminder by remember { mutableStateOf(notificationPrefs.getBoolean("daily_dua_reminder_enabled", true)) }
+    var tahajjudReminder by remember { mutableStateOf(notificationPrefs.getBoolean("tahajjud_reminder_enabled", false)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationStatusRevision by remember { mutableStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) notificationStatusRevision++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val appNotificationsAllowed = remember(context, notificationStatusRevision) {
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val prayerChannelImportance = remember(context, notificationStatusRevision) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("channel_prayer_times")?.importance
+        } else null
+    }
+    val fcmChannelImportance = remember(context, notificationStatusRevision) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("muslim_ummah_updates")?.importance
+        } else null
+    }
+    val reminderChannelImportance = remember(context, notificationStatusRevision) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("channel_daily_reminders")?.importance
+        } else null
+    }
 
     val recitersList = listOf(
         "Sheikh Mishary Rashid Alafasy",
@@ -303,28 +345,103 @@ fun SettingsScreen(
                         title = "Prayer Adhan Notifications",
                         subtitle = "Alert at Fajr, Dhuhr, Asr, Maghrib, Isha",
                         checked = prayerNotifsEnabled,
-                        onCheckedChange = { prayerNotifsEnabled = it }
+                        onCheckedChange = { prayerNotifsEnabled = it; onSetPrayerNotifications(it) }
                     )
+                    TextButton(
+                        onClick = {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            ).putExtra(
+                                android.provider.Settings.EXTRA_APP_PACKAGE,
+                                context.packageName
+                            )
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                val appDetailsIntent = android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:${context.packageName}")
+                                )
+                                runCatching { context.startActivity(appDetailsIntent) }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Open Android notification & channel settings")
+                    }
+                    Text(
+                        text = buildString {
+                            append(if (appNotificationsAllowed) "App notifications: allowed" else "App notifications: BLOCKED")
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                append("\nPrayer channel: ")
+                                append(if (prayerChannelImportance == null) "not created" else if (prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                                append("\nMessage updates channel: ")
+                                append(if (fcmChannelImportance == null) "not created yet" else if (fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                                append("\nDaily reminders channel: ")
+                                append(if (reminderChannelImportance == null) "not created yet" else if (reminderChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!appNotificationsAllowed ||
+                            prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE ||
+                            fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE ||
+                            reminderChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE
+                        ) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
+                        val exactAllowed = alarmManager?.canScheduleExactAlarms() == true
+                        Text(
+                            text = if (exactAllowed) {
+                                "Precise prayer alarm access is enabled."
+                            } else {
+                                "For more punctual prayer alerts, allow Alarms & reminders access in Android settings. Without it, Android may delay alerts."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                        )
+                        if (!exactAllowed) {
+                            TextButton(
+                                onClick = {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        android.net.Uri.parse("package:${context.packageName}")
+                                    )
+                                    runCatching { context.startActivity(intent) }
+                                }
+                            ) {
+                                Text("Allow precise prayer alerts")
+                            }
+                        }
+                    }
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Daily Quran Ayah Reminder",
-                        subtitle = "Daily inspiration verse morning reminder",
-                        checked = dailyQuranReminder,
-                        onCheckedChange = { dailyQuranReminder = it }
+                        subtitle = "Coming Soon — Quran content is being verified.",
+                        checked = false,
+                        onCheckedChange = {},
+                        enabled = false
                     )
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Daily Hadith Reminder",
-                        subtitle = "Prophetic wisdom from Kutub al-Sittah",
+                        subtitle = "A short daily reminder with a cited source.",
                         checked = dailyHadithReminder,
-                        onCheckedChange = { dailyHadithReminder = it }
+                        onCheckedChange = { dailyHadithReminder = it; onSetDailyReminders(dailyQuranReminder, it, dailyDuaReminder) }
+                    )
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
+                    NotificationToggleRow(
+                        title = "Daily Dua Reminder",
+                        subtitle = "Daily dhikr and supplication reminder",
+                        checked = dailyDuaReminder,
+                        onCheckedChange = { dailyDuaReminder = it; onSetDailyReminders(dailyQuranReminder, dailyHadithReminder, it) }
                     )
                     Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
                     NotificationToggleRow(
                         title = "Tahajjud & Night Vigil Reminder",
                         subtitle = "Pre-Fajr wake up notification",
                         checked = tahajjudReminder,
-                        onCheckedChange = { tahajjudReminder = it }
+                        onCheckedChange = { tahajjudReminder = it; onSetTahajjudReminder(it) }
                     )
                 }
             }
@@ -332,27 +449,26 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(18.dp))
         }
 
-        // Quran & Reciters
+        // Quran audio controls remain visible as a clear Coming Soon status,
+        // but cannot launch incomplete recitation flows while the Quran tab is disabled.
         item {
             SettingsCategoryHeader(title = "Quran & Audio Recitation", icon = Icons.Default.RecordVoiceOver)
             Spacer(modifier = Modifier.height(10.dp))
-
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 border = CardDefaults.outlinedCardBorder()
             ) {
-                Column {
-                    SettingsRowItem(
-                        title = "Quran Reciter",
-                        subtitle = uiState.selectedReciter,
-                        icon = Icons.Default.Mic,
-                        onClick = { showReciterDialog = true }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Quran recitation", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Coming Soon — reciter audio and the complete verified Quran experience are being prepared.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-
             Spacer(modifier = Modifier.height(18.dp))
         }
 
@@ -629,9 +745,9 @@ fun SettingsScreen(
                 Column {
                     Text(
                         text = "Muslim Ummah is built with deep reverence for user privacy:\n\n" +
-                                "• Offline-First: Prayer times, Holy Quran, Hadiths, and Tasbih counters work without internet access.\n" +
+                                "• Offline-First: Prayer times, selected Hadith and Dua content, and Tasbih counters work without internet access.\n" +
                                 "• Zero Unnecessary Data: Location coordinates are processed locally on-device via Android GPS services for astronomical prayer and Qibla calculation.\n" +
-                                "• Authenticity: All Quran texts and canonical Hadiths are preserved with rigorous verification.\n" +
+                                "• Authenticity: Quran remains Coming Soon while its full text and translations undergo verification; references are shown only when checked.\n" +
                                 "• Cloud Sync: Secure cloud synchronization for bookmarks and reading positions is encrypted.",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 20.sp
@@ -697,7 +813,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Muslim Ummah (أمة المسلمين) is built as a pure, reverent, and distractions-free digital Islamic sanctuary. Designed with modern Android architecture and native Jetpack Compose to accompany every believer in their daily prayers, Quranic study, Hadith contemplation, and personal remembrance of Allah (SWT).",
+                            text = "Muslim Ummah (أمة المسلمين) is built as a pure, reverent, and distractions-free digital Islamic companion. Designed with modern Android architecture and native Jetpack Compose to support daily prayers, remembrance, and learning.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -711,7 +827,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "• Complete Holy Quran: All 114 Surahs, 30 Juz/Paras, verified Uthmani script with translations (English, Urdu, Hindi, Hinglish), audio reciter streaming, Mushaf page view, and continue-reading memory.\n" +
+                            text = "• Quran: Coming Soon — full Uthmani text, translations, Mushaf page view, and audio are being verified before release.\n" +
                                    "• Canonical Hadith Library: Complete Kutub al-Sittah collections (Sahih al-Bukhari, Sahih Muslim, Sunan an-Nasa'i, Sunan Abi Dawud, Jami` at-Tirmidhi, Sunan Ibn Majah) with chapter navigation, multilingual translations, and full-text search.\n" +
                                    "• Astronomical Prayer Times: High-precision astronomical calculations with location-aware countdowns, next prayer tracking, and adhan reminders.\n" +
                                    "• Precision Qibla Compass: Device sensor magnetics and accelerometer calibrated to the Holy Kaaba in Makkah.\n" +
@@ -719,7 +835,7 @@ fun SettingsScreen(
                                    "• 99 Names of Allah (Asma-ul-Husna): Arabic text, meanings, and spiritual benefits.\n" +
                                    "• Digital Tasbih: Tactile haptic-enabled counter with target intervals and local persistence.\n" +
                                    "• Worship & Progress Tracking (My Journey): Daily Salah tracker, Fasting/Sawm log, Ramadan tracker, and Qada calculator.\n" +
-                                   "• Source-Grounded Islamic AI: AI assistant with strict Quranic and Hadith citations.",
+                                   "• Source-Aware Islamic AI: limited guidance; references are shown only when verified.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -733,7 +849,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Muslim Ummah offers 5 clear subscription plans (7 Days: ₹49, 1 Month: ₹129, 3 Months: ₹299, 9 Months: ₹649, 1 Year: ₹799) unlocking 100% ad-free experience, unlimited source-grounded Islamic AI, multiple world-class Quran reciters, advanced study tools, and cross-device cloud sync.",
+                            text = "Muslim Ummah offers 4 reference subscription plans with premium themes, advanced fasting and Qada tracking, custom Dhikr, and supported cloud sync. Quran reading and recitations are Coming Soon. The current build does not show ads to any user. Actual checkout prices are supplied by Google Play.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -747,10 +863,10 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "• Quran text & translations: Tanzil Project & King Fahd Quran Printing Complex (KFQPC).\n" +
+                            text = "• Planned Quran text & translation sources: Tanzil Project & King Fahd Quran Printing Complex (KFQPC).\n" +
                                    "• Hadith texts: Shamela & Sunnah.com corpus archives.\n" +
                                    "• Prayer calculation algorithms: PrayTimes.org astronomical formulas.\n" +
-                                   "• Audio recitations: EveryAyah.com & Quran Central open repositories.",
+                                   "• Planned audio recitation sources: EveryAyah.com & Quran Central open repositories.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -816,7 +932,8 @@ private fun NotificationToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -827,6 +944,6 @@ private fun NotificationToggleRow(
             Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

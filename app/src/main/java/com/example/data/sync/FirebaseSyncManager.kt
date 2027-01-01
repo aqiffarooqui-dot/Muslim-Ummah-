@@ -2,6 +2,7 @@ package com.example.data.sync
 
 import android.util.Log
 import com.example.data.local.*
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -22,6 +23,8 @@ object FirebaseSyncManager {
         }
 
         try {
+            val isVerifiedOwnerAdmin = user.email.equals("aqiffarooqui@gmail.com", ignoreCase = true) &&
+                FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val userDocRef = firestore.collection("users").document(user.uid)
             val snapshot = userDocRef.get().await()
 
@@ -31,20 +34,25 @@ object FirebaseSyncManager {
                     "displayName" to user.displayName,
                     "email" to user.email,
                     "photoUrl" to user.photoUrl,
-                    "isPremium" to user.isPremium,
-                    "planType" to user.planType,
-                    "role" to user.role,
+                    "isPremium" to (isVerifiedOwnerAdmin || user.isPremium),
+                    "planType" to if (isVerifiedOwnerAdmin) "Admin Access" else user.planType,
+                    "role" to if (isVerifiedOwnerAdmin) "ADMIN" else user.role,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "lastLoginAt" to FieldValue.serverTimestamp()
                 )
                 userDocRef.set(newProfile).await()
                 Log.d(TAG, "Created new Firestore user profile for UID: ${user.uid}")
             } else {
-                val updates = hashMapOf(
+                val updates = hashMapOf<String, Any>(
                     "lastLoginAt" to FieldValue.serverTimestamp(),
                     "displayName" to user.displayName,
                     "photoUrl" to user.photoUrl
                 )
+                if (isVerifiedOwnerAdmin) {
+                    updates["role"] = "ADMIN"
+                    updates["isPremium"] = true
+                    updates["planType"] = "Admin Access"
+                }
                 userDocRef.set(updates, SetOptions.merge()).await()
                 Log.d(TAG, "Updated lastLoginAt for Firestore user UID: ${user.uid}")
             }
@@ -62,13 +70,22 @@ object FirebaseSyncManager {
     suspend fun applyServerUserProfile(user: AppUser): AppUser = withContext(Dispatchers.IO) {
         if (user.uid.isBlank()) return@withContext user.copy(role = "USER", isPremium = false, planType = "Free")
         try {
+            val isVerifiedOwnerAdmin = user.email.equals("aqiffarooqui@gmail.com", ignoreCase = true) &&
+                FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val snapshot = firestore.collection("users").document(user.uid).get().await()
-            if (!snapshot.exists()) return@withContext user.copy(role = "USER", isPremium = false, planType = "Free")
-            val role = snapshot.getString("role")?.uppercase()?.takeIf { it == "ADMIN" } ?: "USER"
+            if (!snapshot.exists()) {
+                return@withContext user.copy(
+                    role = if (isVerifiedOwnerAdmin) "ADMIN" else "USER",
+                    isPremium = isVerifiedOwnerAdmin,
+                    planType = if (isVerifiedOwnerAdmin) "Admin Access" else "Free"
+                )
+            }
+            // Never trust a stored ADMIN role for anyone except the verified owner.
+            val role = if (isVerifiedOwnerAdmin) "ADMIN" else "USER"
             val rawIsPremium = snapshot.getBoolean("isPremium") == true
             val expiresAt = snapshot.getLong("expiresAt")
             val isExpired = expiresAt != null && expiresAt > 0 && expiresAt < System.currentTimeMillis()
-            val isPremium = (role == "ADMIN" || rawIsPremium) && !isExpired
+            val isPremium = (isVerifiedOwnerAdmin || rawIsPremium) && !isExpired
             val planType = if (isPremium) {
                 snapshot.getString("planType")?.takeIf { !it.contains("Lifetime", ignoreCase = true) }
                     ?: if (role == "ADMIN") "1 Year" else "1 Month"
@@ -440,6 +457,11 @@ object FirebaseSyncManager {
                 val isPremiumCloud = userDoc.getBoolean("isPremium") ?: false
                 val planTypeCloud = userDoc.getString("planType") ?: "Free"
                 val expiresAtCloud = userDoc.getLong("expiresAt")
+                val entitlementSource = when (userDoc.getString("entitlementSource")) {
+                    "GOOGLE_PLAY" -> com.example.data.subscription.EntitlementSource.GOOGLE_PLAY
+                    "ADMIN_GRANT" -> com.example.data.subscription.EntitlementSource.ADMIN_GRANT
+                    else -> com.example.data.subscription.EntitlementSource.DEFAULT
+                }
                 val now = System.currentTimeMillis()
 
                 val isStillActive = isPremiumCloud && (expiresAtCloud == null || expiresAtCloud >= now)
@@ -456,23 +478,16 @@ object FirebaseSyncManager {
                     )
                 }
 
-                // If expired in cloud, update Firestore back to clean state
-                if (isPremiumCloud && expiresAtCloud != null && expiresAtCloud < now) {
-                    firestore.collection("users").document(uid).update(
-                        mapOf(
-                            "isPremium" to false,
-                            "planType" to "Free",
-                            "expiredAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                }
-
+                // Expired entitlements are downgraded locally. Protected Firestore
+                // entitlement fields are changed only by the trusted server/admin.
+                
                 // Update runtime SubscriptionManager
                 com.example.data.subscription.SubscriptionManager.updateEntitlementForUser(
                     email = email,
                     isPremium = isStillActive,
                     planType = finalPlan,
-                    expiresAt = if (isStillActive) expiresAtCloud else null
+                    expiresAt = if (isStillActive) expiresAtCloud else null,
+                    source = entitlementSource
                 )
                 Log.d(TAG, "Synced cloud entitlement for $email: isPremium=$isStillActive, plan=$finalPlan")
             }

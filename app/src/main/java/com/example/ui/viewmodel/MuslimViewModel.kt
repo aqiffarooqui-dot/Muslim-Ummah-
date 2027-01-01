@@ -10,11 +10,15 @@ import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.*
+import com.example.data.feature.AppFeature
+import com.example.data.feature.FeatureControlManager
+import com.example.data.feature.FeatureStatus
 import com.example.data.model.*
 import com.example.data.subscription.PremiumEntitlement
 import com.example.data.subscription.SubscriptionManager
 import com.example.data.subscription.SubscriptionTier
 import com.example.data.sync.FirebaseSyncManager
+import com.example.data.notification.FcmTokenRegistrar
 import com.example.ui.theme.AppThemeType
 import com.example.ui.theme.ThemeManager
 import com.example.ui.util.AudioPlaybackState
@@ -112,6 +116,7 @@ data class MuslimUiState(
     // Admin management UI state
     val adminUserSearchQuery: String = "",
     val adminFilterPlan: String = "All",
+    val appFeatures: List<AppFeature> = FeatureControlManager.features.value,
     val statusMessage: String? = null
 )
 
@@ -121,21 +126,24 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         val PREMIUM_FEATURES_CATALOG = listOf(
             PremiumFeatureItem(
                 id = "ad_free",
-                title = "100% Ad-Free Sacred Experience",
-                description = "Uninterrupted focus and reflection without advertisements.",
-                iconName = "Block"
+                title = "No Ads in Current Build",
+                description = "The current app does not display ads to free or Premium users.",
+                iconName = "Block",
+                status = "AVAILABLE_TO_ALL"
             ),
             PremiumFeatureItem(
                 id = "multiple_reciters",
-                title = "5 Elite Quran Reciters & Offline Audio",
-                description = "Download and stream Mishary Alafasy, Abdul Basit, As-Sudais, Ash-Shuraim, and Al-Ghamdi in studio high-bitrate.",
-                iconName = "RecordVoiceOver"
+                title = "Quran Reciters & Offline Audio (Coming Soon)",
+                description = "Planned after the complete, verified Quran experience is ready.",
+                iconName = "RecordVoiceOver",
+                status = "COMING_SOON"
             ),
             PremiumFeatureItem(
                 id = "adhan_voices",
-                title = "Historic Adhans & Pre-Prayer Alerts",
-                description = "Authentic Adhan audio from Makkah, Madinah, Al-Aqsa, and Cairo with custom reminders 15 minutes before prayer.",
-                iconName = "NotificationsActive"
+                title = "Custom Adhan Voices (Coming Soon)",
+                description = "Additional Adhan recordings and custom pre-prayer audio are planned; standard prayer notifications are available now.",
+                iconName = "NotificationsActive",
+                status = "COMING_SOON"
             ),
             PremiumFeatureItem(
                 id = "ramadan_qada",
@@ -145,21 +153,22 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ),
             PremiumFeatureItem(
                 id = "qibla_ar",
-                title = "3D Compass & Precision Calibration",
-                description = "Calibrated sensor accuracy, local magnetic declination tuning, and angle to Kaaba.",
+                title = "Precision Qibla Compass & Calibration",
+                description = "True-north correction using local geomagnetic declination, manual calibration offset, and bearing to the Kaaba.",
                 iconName = "Explore"
             ),
             PremiumFeatureItem(
                 id = "unlimited_tasbih",
-                title = "Custom Dhikr Builder & Cloud Sync",
-                description = "Create and record unlimited personalized dhikr routines with audio counter.",
+                title = "Custom Dhikr & Tasbih History",
+                description = "Create personalized Dhikr routines and keep a record of Tasbih activity.",
                 iconName = "RadioButtonChecked"
             ),
             PremiumFeatureItem(
                 id = "ruqyah_duas",
-                title = "Audio Ruqyah & Deep Duas Commentary",
-                description = "Complete audio recitations of Hisn al-Muslim prayers and Quranic Ruqyah protection.",
-                iconName = "VolunteerActivism"
+                title = "Ruqyah Audio & Expanded Dua Commentary (Coming Soon)",
+                description = "Additional Ruqyah audio and expanded commentary are planned after source verification.",
+                iconName = "VolunteerActivism",
+                status = "COMING_SOON"
             )
         )
     }
@@ -167,6 +176,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     private val repository: MuslimRepository
     val audioPlayer = AudioRecitationPlayer(application)
     private val compassManager = CompassSensorManager(application)
+    private val compassPrefs = application.getSharedPreferences("muslim_ummah_compass", Context.MODE_PRIVATE)
+    private val tasbihPrefs = application.getSharedPreferences("muslim_ummah_tasbih", Context.MODE_PRIVATE)
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
         vibratorManager?.defaultVibrator
@@ -187,9 +198,56 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     val hadithNotes: StateFlow<List<HadithNote>>
 
     private var timerJob: Job? = null
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private var prayerTrackerJob: Job? = null
+    private var lastAlarmScheduleFingerprint: String? = null
+    private var lastObservedPrayerTrackerDateKey: String? = null
 
     init {
+        val savedCompassOffset = compassPrefs.getFloat("compass_offset_degrees", 0f).coerceIn(-180f, 180f)
+        compassManager.setCalibrationOffset(savedCompassOffset)
+        _uiState.update { it.copy(compassOffsetDegrees = savedCompassOffset) }
+
+        val savedDhikrIndex = tasbihPrefs.getInt("current_dhikr_index", 0)
+            .coerceIn(0, TasbihData.PRESETS.lastIndex)
+        val savedTarget = tasbihPrefs.getInt(
+            "target",
+            TasbihData.PRESETS[savedDhikrIndex].defaultTarget
+        ).coerceAtLeast(1)
+        _uiState.update {
+            it.copy(
+                currentDhikrIndex = savedDhikrIndex,
+                tasbihCount = tasbihPrefs.getInt("count", 0).coerceIn(0, savedTarget - 1),
+                tasbihTarget = savedTarget,
+                tasbihLaps = tasbihPrefs.getInt("laps", 0).coerceAtLeast(0),
+                tasbihVibrationEnabled = tasbihPrefs.getBoolean("vibration_enabled", true)
+            )
+        }
+
+        val prayerPrefs = application.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+        val savedMethod = runCatching {
+            CalculationMethod.valueOf(prayerPrefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
+        }.getOrDefault(CalculationMethod.KARACHI)
+        val savedJuristic = runCatching {
+            JuristicMethod.valueOf(prayerPrefs.getString("juristic_method", JuristicMethod.HANAFI.name) ?: JuristicMethod.HANAFI.name)
+        }.getOrDefault(JuristicMethod.HANAFI)
+        val fallbackCity = PrayerCalculator.POPULAR_CITIES.first()
+        val savedCity = if (prayerPrefs.contains("city_latitude") && prayerPrefs.contains("city_longitude")) {
+            CityLocation(
+                name = prayerPrefs.getString("city_name", fallbackCity.name) ?: fallbackCity.name,
+                country = prayerPrefs.getString("city_country", fallbackCity.country) ?: fallbackCity.country,
+                latitude = prayerPrefs.getFloat("city_latitude", fallbackCity.latitude.toFloat()).toDouble(),
+                longitude = prayerPrefs.getFloat("city_longitude", fallbackCity.longitude.toFloat()).toDouble(),
+                timezoneOffsetHours = prayerPrefs.getFloat("city_timezone_offset", fallbackCity.timezoneOffsetHours.toFloat()).toDouble(),
+                timezoneId = prayerPrefs.getString("city_timezone_id", fallbackCity.timezoneId)
+            )
+        } else fallbackCity
+        _uiState.update {
+            it.copy(
+                selectedCity = savedCity,
+                calculationMethod = savedMethod,
+                juristicMethod = savedJuristic
+            )
+        }
         val database = AppDatabase.getDatabase(application)
         repository = MuslimRepository(database.muslimDao())
 
@@ -265,11 +323,23 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        FeatureControlManager.startListening()
+        viewModelScope.launch {
+            FeatureControlManager.features.collect { features -> _uiState.update { it.copy(appFeatures = features) } }
+        }
+
         recalculatePrayerTimes()
         recalculateQibla()
         startLiveTimer()
         observePrayerTracker()
         observeCompass()
+    }
+
+    fun updateFeatureStatus(featureId: String, status: FeatureStatus) {
+        FeatureControlManager.publish(featureId, status) { result ->
+            result.onFailure { error -> _uiState.update { it.copy(statusMessage = error.message ?: "Could not update feature status") } }
+                .onSuccess { _uiState.update { it.copy(statusMessage = "Feature status updated") } }
+        }
     }
 
     private fun checkAndUpdateUserStatus(user: AppUser?) {
@@ -285,9 +355,19 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
+        // Publish the authenticated Firebase identity immediately so Profile does not
+        // temporarily fall back to the signed-out UI while Firestore is loading.
+        _uiState.update {
+            it.copy(
+                currentUser = user,
+                isAdmin = user.email.equals(FeatureControlManager.OWNER_EMAIL, ignoreCase = true) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isEmailVerified == true,
+                isPremium = user.isPremium
+            )
+        }
+
         viewModelScope.launch {
             val serverUser = FirebaseSyncManager.applyServerUserProfile(user)
-            val isAdmin = serverUser.role == "ADMIN"
+            val isAdmin = serverUser.email.equals(FeatureControlManager.OWNER_EMAIL, ignoreCase = true) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val isPremium = serverUser.isPremium
 
             SubscriptionManager.updateEntitlementForUser(serverUser.email, isPremium, serverUser.planType, serverUser.expiresAt)
@@ -341,7 +421,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
         _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
         viewModelScope.launch {
-            val result = GoogleAuthManager.signInWithEmailAndPassword(cleanEmail, password)
+            val result = GoogleAuthManager.signInWithEmailAndPassword(getApplication(), cleanEmail, password)
             result.onSuccess { user ->
                 repository.saveUser(user)
                 checkAndUpdateUserStatus(user)
@@ -373,7 +453,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
         _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
         viewModelScope.launch {
-            val result = GoogleAuthManager.createUserWithEmailAndPassword(cleanEmail, password, displayName)
+            val result = GoogleAuthManager.createUserWithEmailAndPassword(getApplication(), cleanEmail, password, displayName)
             result.onSuccess { user ->
                 repository.saveUser(user)
                 checkAndUpdateUserStatus(user)
@@ -414,7 +494,25 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     fun signOutUser(context: Context) {
         viewModelScope.launch {
-            GoogleAuthManager.signOut(context)
+            val uid = _uiState.value.currentUser?.uid.orEmpty()
+            // Delete the FCM token while FirebaseAuth still has permission to
+            // write to users/{uid}/deviceTokens/{token}; cleanup after sign-out
+            // would be rejected by the owner-only Firestore rule.
+            val tokenCleanupSucceeded = uid.isBlank() ||
+                runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }.isSuccess
+            val signOutResult = GoogleAuthManager.signOut(context)
+            if (signOutResult.isFailure) {
+                // Token cleanup ran before sign-out. If Firebase kept the session
+                // alive, restore this device's registration so notifications continue.
+                if (uid.isNotBlank()) {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                        .addOnSuccessListener { token ->
+                            FcmTokenRegistrar.register(context, uid, token)
+                        }
+                }
+                showStatus("Sign out failed: ${signOutResult.exceptionOrNull()?.localizedMessage ?: "Please try again."}")
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     currentUser = null,
@@ -423,7 +521,10 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             SubscriptionManager.updateEntitlementForUser("", false, "Free", null)
-            showStatus("Signed out successfully.")
+            showStatus(
+                if (tokenCleanupSucceeded) "Signed out successfully."
+                else "Signed out, but push-token cleanup failed. Reconnect, sign in to this account, then sign out again to retry cleanup."
+            )
         }
     }
 
@@ -451,13 +552,16 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     // ==========================================
 
     fun setCompassOffset(offsetDegrees: Float) {
-        compassManager.setCalibrationOffset(offsetDegrees)
-        _uiState.update { it.copy(compassOffsetDegrees = offsetDegrees) }
-        showStatus("Compass calibration offset: ${if (offsetDegrees >= 0) "+$offsetDegrees" else "$offsetDegrees"}°")
+        val safeOffset = offsetDegrees.coerceIn(-180f, 180f)
+        compassManager.setCalibrationOffset(safeOffset)
+        compassPrefs.edit().putFloat("compass_offset_degrees", safeOffset).apply()
+        _uiState.update { it.copy(compassOffsetDegrees = safeOffset) }
+        showStatus("Compass calibration offset: ${if (safeOffset >= 0) "+$safeOffset" else "$safeOffset"}°")
     }
 
     fun resetCompassCalibration() {
         compassManager.setCalibrationOffset(0f)
+        compassPrefs.edit().putFloat("compass_offset_degrees", 0f).apply()
         _uiState.update { it.copy(compassOffsetDegrees = 0f) }
         showStatus("Compass calibration reset to 0°")
     }
@@ -578,7 +682,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val plan = com.example.data.subscription.SubscriptionPricingManager.plansState.value.find { it.id == planId }
-        val googlePlayId = plan?.googlePlayProductId ?: "muslim_ummah_sub_1m"
+        val googlePlayId = plan?.googlePlayProductId
+        if (googlePlayId.isNullOrBlank()) {
+            showStatus("This subscription product is not configured in Google Play yet.")
+            return
+        }
 
         com.example.data.subscription.PlayBillingManager.launchPurchaseFlow(activity, googlePlayId) { success, errorMsg ->
             if (!success && errorMsg != null) {
@@ -727,8 +835,25 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     // ==========================================
 
     private fun observePrayerTracker() {
-        val todayKey = dateFormat.format(Date())
-        viewModelScope.launch {
+        val city = _uiState.value.selectedCity
+        val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
+        val sign = if (offsetMinutes >= 0) "+" else "-"
+        val absoluteOffset = kotlin.math.abs(offsetMinutes)
+        val trackerTimeZone = city.timezoneId?.takeIf { it.isNotBlank() }
+            ?.let { java.util.TimeZone.getTimeZone(it) }
+            ?: java.util.TimeZone.getTimeZone(
+                String.format(Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60)
+            )
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = trackerTimeZone
+        }.format(Date())
+        if (lastObservedPrayerTrackerDateKey == todayKey) return
+        lastObservedPrayerTrackerDateKey = todayKey
+        // Only the currently selected city's day may update the visible tracker.
+        // Cancel the previous Room flow when the selected timezone crosses midnight
+        // or the user switches to a city on a different local date.
+        prayerTrackerJob?.cancel()
+        prayerTrackerJob = viewModelScope.launch {
             repository.getPrayerTracker(todayKey).collect { record ->
                 if (record != null) {
                     _uiState.update { it.copy(prayerTracker = record) }
@@ -747,7 +872,9 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 val qibla = _uiState.value.qiblaDirection
                 var diff = abs(azimuth - qibla.toFloat())
                 if (diff > 180f) diff = 360f - diff
-                val aligned = diff <= 4.0f
+                // Never report alignment from the initial zero-degree placeholder
+                // when the device has no usable compass sensor.
+                val aligned = _uiState.value.isSensorAvailable && diff <= 4.0f
 
                 if (aligned && !_uiState.value.isQiblaAligned) {
                     vibrateGentle()
@@ -763,7 +890,12 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             compassManager.isSensorAvailable.collect { available ->
-                _uiState.update { it.copy(isSensorAvailable = available) }
+                _uiState.update {
+                    it.copy(
+                        isSensorAvailable = available,
+                        isQiblaAligned = if (available) it.isQiblaAligned else false
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -784,43 +916,130 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setCity(city: CityLocation) {
+        // Persist the selected/GPS city so reboot and timezone rescheduling use the same location.
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit()
+            .putString("city_name", city.name)
+            .putString("city_country", city.country)
+            .putFloat("city_latitude", city.latitude.toFloat())
+            .putFloat("city_longitude", city.longitude.toFloat())
+            .putFloat("city_timezone_offset", city.timezoneOffsetHours.toFloat())
+            .putString("city_timezone_id", city.timezoneId)
+            .apply()
         _uiState.update { it.copy(selectedCity = city) }
         recalculatePrayerTimes()
         recalculateQibla()
     }
 
     fun setCalculationMethod(method: CalculationMethod) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putString("calculation_method", method.name).apply()
         _uiState.update { it.copy(calculationMethod = method) }
         recalculatePrayerTimes()
     }
 
     fun setJuristicMethod(method: JuristicMethod) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putString("juristic_method", method.name).apply()
         _uiState.update { it.copy(juristicMethod = method) }
+        recalculatePrayerTimes()
+    }
+
+    fun setPrayerNotificationsEnabled(enabled: Boolean) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putBoolean("prayer_notifications_enabled", enabled).apply()
+        lastAlarmScheduleFingerprint = null
+        recalculatePrayerTimes()
+    }
+
+    fun setDailyReminderPreferences(quranEnabled: Boolean, hadithEnabled: Boolean, duaEnabled: Boolean) {
+        val app = getApplication<Application>()
+        app.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE).edit()
+            .putBoolean("daily_quran_reminder_enabled", false)
+            .putBoolean("daily_hadith_reminder_enabled", hadithEnabled)
+            .putBoolean("daily_dua_reminder_enabled", duaEnabled)
+            .apply()
+        com.example.ui.util.PrayerNotificationManager.scheduleDailyReminders(app, false, hadithEnabled, duaEnabled)
+        lastAlarmScheduleFingerprint = null
+    }
+
+    fun setTahajjudReminderEnabled(enabled: Boolean) {
+        getApplication<Application>().getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            .edit().putBoolean("tahajjud_reminder_enabled", enabled).apply()
+        lastAlarmScheduleFingerprint = null
         recalculatePrayerTimes()
     }
 
     private fun recalculatePrayerTimes() {
         val city = _uiState.value.selectedCity
+        // Derive the calendar date in the selected city's clock, not the phone's
+        // timezone. This matters around midnight when the selected city is abroad.
+        val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
+        val sign = if (offsetMinutes >= 0) "+" else "-"
+        val absoluteOffset = kotlin.math.abs(offsetMinutes)
+        val fixedOffsetZone = String.format(
+            Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60
+        )
+        val cityTimeZone = city.timezoneId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { java.util.TimeZone.getTimeZone(it) }
+            ?: java.util.TimeZone.getTimeZone(fixedOffsetZone)
+        val cityCalendar = Calendar.getInstance(cityTimeZone)
+        val prayerDayNoon = (cityCalendar.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val effectiveOffsetHours = cityTimeZone.getOffset(prayerDayNoon.timeInMillis).toDouble() /
+            (1000.0 * 60.0 * 60.0)
+        val cityDateKey = String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cityCalendar.get(Calendar.YEAR),
+            cityCalendar.get(Calendar.MONTH) + 1,
+            cityCalendar.get(Calendar.DAY_OF_MONTH)
+        )
         val times = PrayerCalculator.calculateTimes(
-            calendar = Calendar.getInstance(),
+            calendar = cityCalendar,
             latitude = city.latitude,
             longitude = city.longitude,
-            timezoneOffsetHours = city.timezoneOffsetHours,
+            timezoneOffsetHours = effectiveOffsetHours,
             method = _uiState.value.calculationMethod,
-            juristic = _uiState.value.juristicMethod
+            juristic = _uiState.value.juristicMethod,
+            timezoneId = cityTimeZone.id
         )
         _uiState.update {
             it.copy(
                 prayerTimes = times,
-                currentHijriDate = HijriCalendarHelper.getHijriDate()
+                currentHijriDate = HijriCalendarHelper.getHijriDate(cityCalendar)
             )
         }
+        // The prayer tracker must roll over at local midnight while the app stays open.
+        observePrayerTracker()
         try {
-            com.example.ui.util.PrayerNotificationManager.schedulePrayerNotifications(
-                getApplication(),
-                times,
-                true
-            )
+            val app = getApplication<Application>()
+            val prefs = app.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
+            val prayerEnabled = prefs.getBoolean("prayer_notifications_enabled", true)
+            val quranEnabled = false
+            prefs.edit().putBoolean("daily_quran_reminder_enabled", false).apply()
+            val hadithEnabled = prefs.getBoolean("daily_hadith_reminder_enabled", true)
+            val duaEnabled = prefs.getBoolean("daily_dua_reminder_enabled", true)
+            val tahajjudEnabled = prefs.getBoolean("tahajjud_reminder_enabled", false)
+            val fingerprint = listOf(
+                cityDateKey, city.name, city.latitude, city.longitude, cityTimeZone.id, effectiveOffsetHours,
+                _uiState.value.calculationMethod.name, _uiState.value.juristicMethod.name,
+                prayerEnabled, quranEnabled, hadithEnabled, duaEnabled, tahajjudEnabled
+            ).joinToString("|")
+            if (fingerprint != lastAlarmScheduleFingerprint) {
+                com.example.ui.util.PrayerNotificationManager.schedulePrayerNotifications(app, times, prayerEnabled)
+                com.example.ui.util.PrayerNotificationManager.scheduleDailyReminders(app, quranEnabled, hadithEnabled, duaEnabled)
+                com.example.ui.util.PrayerNotificationManager.scheduleTahajjudReminder(
+                    app, times.fajr.timeMillis, tahajjudEnabled,
+                    city.latitude, city.longitude, city.timezoneOffsetHours, cityTimeZone.id
+                )
+                lastAlarmScheduleFingerprint = fingerprint
+            }
         } catch (e: Throwable) {
             // Gracefully ignore during unit tests / headless environments
         }
@@ -828,6 +1047,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun recalculateQibla() {
         val city = _uiState.value.selectedCity
+        compassManager.setLocation(city.latitude, city.longitude)
         val direction = QiblaCalculator.calculateQiblaDirection(city.latitude, city.longitude)
         val distance = QiblaCalculator.calculateDistanceToKaabaKm(city.latitude, city.longitude)
         _uiState.update {
@@ -856,42 +1076,49 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     // Tasbih Actions
     fun incrementTasbih() {
-        val currentCount = _uiState.value.tasbihCount + 1
-        val target = _uiState.value.tasbihTarget
-        var laps = _uiState.value.tasbihLaps
+        val state = _uiState.value
+        val currentCount = state.tasbihCount + 1
+        val target = state.tasbihTarget
+        var laps = state.tasbihLaps
 
-        if (_uiState.value.tasbihVibrationEnabled) {
-            vibrateGentle()
-        }
+        if (state.tasbihVibrationEnabled) vibrateGentle()
 
         if (currentCount >= target) {
             laps += 1
             vibrateGoalReached()
-            _uiState.update {
-                it.copy(
-                    tasbihCount = 0,
-                    tasbihLaps = laps
-                )
-            }
+            _uiState.update { it.copy(tasbihCount = 0, tasbihLaps = laps) }
+            saveTasbihHistorySnapshot(state.currentDhikrIndex, target, target, laps)
         } else {
             _uiState.update { it.copy(tasbihCount = currentCount) }
         }
-
-        saveCurrentTasbihSession()
+        persistTasbihSession()
     }
 
     fun resetTasbih() {
-        _uiState.update {
-            it.copy(
-                tasbihCount = 0,
-                tasbihLaps = 0
+        val state = _uiState.value
+        if (state.tasbihCount > 0) {
+            saveTasbihHistorySnapshot(
+                state.currentDhikrIndex,
+                state.tasbihCount,
+                state.tasbihTarget,
+                state.tasbihLaps
             )
         }
-        saveCurrentTasbihSession()
+        _uiState.update { it.copy(tasbihCount = 0, tasbihLaps = 0) }
+        persistTasbihSession()
     }
 
     fun selectDhikr(index: Int) {
         val preset = TasbihData.PRESETS.getOrNull(index) ?: return
+        val state = _uiState.value
+        if (state.tasbihCount > 0) {
+            saveTasbihHistorySnapshot(
+                state.currentDhikrIndex,
+                state.tasbihCount,
+                state.tasbihTarget,
+                state.tasbihLaps
+            )
+        }
         _uiState.update {
             it.copy(
                 currentDhikrIndex = index,
@@ -900,26 +1127,45 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 tasbihLaps = 0
             )
         }
+        persistTasbihSession()
     }
 
     fun setTasbihTarget(target: Int) {
-        _uiState.update { it.copy(tasbihTarget = target) }
+        _uiState.update { it.copy(tasbihTarget = target.coerceAtLeast(1)) }
+        persistTasbihSession()
     }
 
     fun toggleTasbihVibration() {
         _uiState.update { it.copy(tasbihVibrationEnabled = !it.tasbihVibrationEnabled) }
+        persistTasbihSession()
     }
 
-    private fun saveCurrentTasbihSession() {
-        val preset = TasbihData.PRESETS[_uiState.value.currentDhikrIndex]
+    private fun persistTasbihSession() {
+        val state = _uiState.value
+        tasbihPrefs.edit()
+            .putInt("current_dhikr_index", state.currentDhikrIndex)
+            .putInt("count", state.tasbihCount)
+            .putInt("target", state.tasbihTarget)
+            .putInt("laps", state.tasbihLaps)
+            .putBoolean("vibration_enabled", state.tasbihVibrationEnabled)
+            .apply()
+    }
+
+    private fun saveTasbihHistorySnapshot(
+        dhikrIndex: Int,
+        count: Int,
+        target: Int,
+        laps: Int
+    ) {
+        val preset = TasbihData.PRESETS.getOrNull(dhikrIndex) ?: return
         viewModelScope.launch {
             repository.saveTasbih(
                 TasbihRecord(
                     dhikrText = preset.title,
                     arabicText = preset.arabic,
-                    count = _uiState.value.tasbihCount,
-                    target = _uiState.value.tasbihTarget,
-                    laps = _uiState.value.tasbihLaps
+                    count = count,
+                    target = target,
+                    laps = laps
                 )
             )
         }

@@ -57,7 +57,8 @@ data class CityLocation(
     val country: String,
     val latitude: Double,
     val longitude: Double,
-    val timezoneOffsetHours: Double
+    val timezoneOffsetHours: Double,
+    val timezoneId: String? = null
 )
 
 object PrayerCalculator {
@@ -92,7 +93,7 @@ object PrayerCalculator {
         CityLocation("Madinah", "Saudi Arabia", 24.5247, 39.5692, 3.0),
         // International reference
         CityLocation("Dubai", "UAE", 25.2048, 55.2708, 4.0),
-        CityLocation("London", "United Kingdom", 51.5074, -0.1278, 0.0)
+        CityLocation("London", "United Kingdom", 51.5074, -0.1278, 0.0, "Europe/London")
     )
 
     fun calculateTimes(
@@ -101,7 +102,9 @@ object PrayerCalculator {
         longitude: Double,
         timezoneOffsetHours: Double,
         method: CalculationMethod = CalculationMethod.KARACHI,
-        juristic: JuristicMethod = JuristicMethod.HANAFI
+        juristic: JuristicMethod = JuristicMethod.HANAFI,
+        nowMillis: Long = System.currentTimeMillis(),
+        timezoneId: String? = calendar.timeZone.id.takeIf { it != "UTC" && it != "GMT" }
     ): DailyPrayerTimes {
         val year = calendar.get(Calendar.YEAR)
         val month = calendar.get(Calendar.MONTH) + 1
@@ -129,46 +132,73 @@ object PrayerCalculator {
         val sunrise = fixHour(solarNoon - sunriseHourAngle / 15.0)
         val sunset = fixHour(solarNoon + sunriseHourAngle / 15.0)
 
-        // Fajr
-        val fajrHourAngle = calculateHourAngle(-method.fajrAngle, latitude, declination)
-        val fajr = fixHour(solarNoon - fajrHourAngle / 15.0)
+        // Fajr. At high latitudes the sun may not reach the configured twilight
+        // angle; use the angle-based portion of the night instead of clamping to
+        // an artificial midnight/noon value.
+        val nightLengthHours = (24.0 - 2.0 * sunriseHourAngle / 15.0).coerceIn(0.0, 24.0)
+        val fajrHourAngle = calculateHourAngleOrNull(-method.fajrAngle, latitude, declination)
+        val fajr = if (fajrHourAngle != null) {
+            fixHour(solarNoon - fajrHourAngle / 15.0)
+        } else {
+            fixHour(sunrise - nightLengthHours * (method.fajrAngle / 60.0))
+        }
 
         // Asr calculation based on Shadow Factor (1 for Shafi, 2 for Hanafi)
-        val asrAngle = -Math.toDegrees(atan(1.0 / (juristic.shadowFactor + tan(Math.toRadians(abs(latitude - declination))))))
+        // Asr shadow altitude is positive above the horizon. Passing a negative
+        // altitude here pushed Asr after sunset at many latitudes and broke the
+        // chronological order of daily prayers.
+        val asrAngle = Math.toDegrees(atan(1.0 / (juristic.shadowFactor + tan(Math.toRadians(abs(latitude - declination))))))
         val asrHourAngle = calculateHourAngle(asrAngle, latitude, declination)
         val asr = fixHour(solarNoon + asrHourAngle / 15.0)
 
         // Maghrib is identical to Sunset in standard Sunni jurisprudence
         val maghrib = sunset
 
-        // Isha
+        // Isha. Use the configured interval where the method defines one;
+        // otherwise apply the same angle-based high-latitude fallback if needed.
         val isha = if (method.ishaIntervalMin != null) {
             fixHour(maghrib + (method.ishaIntervalMin.toDouble() / 60.0))
         } else {
-            val ishaHourAngle = calculateHourAngle(-method.ishaAngle, latitude, declination)
-            fixHour(solarNoon + ishaHourAngle / 15.0)
+            val ishaHourAngle = calculateHourAngleOrNull(-method.ishaAngle, latitude, declination)
+            if (ishaHourAngle != null) {
+                fixHour(solarNoon + ishaHourAngle / 15.0)
+            } else {
+                fixHour(maghrib + nightLengthHours * (method.ishaAngle / 60.0))
+            }
         }
 
-        val baseCal = calendar.clone() as Calendar
-        baseCal.set(Calendar.HOUR_OF_DAY, 0)
-        baseCal.set(Calendar.MINUTE, 0)
-        baseCal.set(Calendar.SECOND, 0)
-        baseCal.set(Calendar.MILLISECOND, 0)
-        val midnightMillis = baseCal.timeInMillis
+        // Prayer fractions are expressed in the selected city's local clock. Convert
+        // that city's midnight to UTC before building absolute instants; anchoring to
+        // the phone's midnight shifts alarms whenever the selected city has another
+        // timezone (for example, India vs. Makkah).
+        val utcMidnightMillis = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, month - 1, day, 0, 0, 0)
+        }.timeInMillis
+        val cityOffsetMillis = (timezoneOffsetHours * 60.0 * 60.0 * 1000.0).roundToLong()
+        val cityMidnightUtcMillis = utcMidnightMillis - cityOffsetMillis
 
         fun toPrayerTime(name: String, arabic: String, hourFraction: Double): PrayerTime {
             val totalSeconds = (hourFraction * 3600).roundToInt()
             val hours = (totalSeconds / 3600) % 24
             val minutes = (totalSeconds % 3600) / 60
-            val millis = midnightMillis + (hours * 3600L + minutes * 60L) * 1000L
-
-            val calTime = Calendar.getInstance().apply { timeInMillis = millis }
+            // Resolve each prayer against the selected city's zone rules. A DST
+            // transition can occur during the prayer day, so one daily offset is
+            // not sufficient (London's 2026 spring transition is a real example).
+            val millis = timezoneId?.let { zone ->
+                java.time.LocalDate.of(year, month, day)
+                    .atTime(hours, minutes)
+                    .atZone(java.time.ZoneId.of(zone))
+                    .toInstant()
+                    .toEpochMilli()
+            } ?: (cityMidnightUtcMillis + (hours * 3600L + minutes * 60L) * 1000L)
+            val hour12 = if (hours % 12 == 0) 12 else hours % 12
             val formatted = String.format(
                 Locale.US,
                 "%02d:%02d %s",
-                if (calTime.get(Calendar.HOUR) == 0) 12 else calTime.get(Calendar.HOUR),
-                calTime.get(Calendar.MINUTE),
-                if (calTime.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+                hour12,
+                minutes,
+                if (hours < 12) "AM" else "PM"
             )
             return PrayerTime(name, arabic, millis, formatted)
         }
@@ -180,27 +210,72 @@ object PrayerCalculator {
         val maghribPt = toPrayerTime("Maghrib", "المغرب", maghrib)
         val ishaPt = toPrayerTime("Isha", "العشاء", isha)
 
-        val nowMillis = System.currentTimeMillis()
         val allTimes = listOf(fajrPt, sunrisePt, dhuhrPt, asrPt, maghribPt, ishaPt)
 
-        var nextIndex = allTimes.indexOfFirst { it.timeMillis > nowMillis }
-        if (nextIndex == -1) nextIndex = 0
-
-        val nextPt = allTimes[nextIndex].copy(isNext = true)
-        val currentIndex = if (nextIndex == 0) allTimes.lastIndex else nextIndex - 1
-        val currentPt = allTimes[currentIndex].copy(isCurrent = true)
-
-        val remaining = if (nextPt.timeMillis > nowMillis) {
-            nextPt.timeMillis - nowMillis
+        // Sunrise is a boundary for Fajr, not one of the five daily salah times.
+        val salahTimes = listOf(fajrPt, dhuhrPt, asrPt, maghribPt, ishaPt)
+        val nextIndex = salahTimes.indexOfFirst { it.timeMillis > nowMillis }
+        val nextPt: PrayerTime
+        val currentPt: PrayerTime
+        if (nextIndex == -1) {
+            // After Isha, calculate tomorrow's Fajr with tomorrow's timezone offset.
+            // A fixed +24h is wrong on daylight-saving transition nights.
+            currentPt = salahTimes.last().copy(isCurrent = true)
+            val tomorrowCalendar = (calendar.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+            val tomorrowOffset = timezoneOffsetAtLocalNoon(tomorrowCalendar, timezoneOffsetHours)
+            val tomorrowNoonMillis = (tomorrowCalendar.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val tomorrowTimes = calculateTimes(
+                tomorrowCalendar,
+                latitude,
+                longitude,
+                tomorrowOffset,
+                method,
+                juristic,
+                tomorrowNoonMillis,
+                timezoneId
+            )
+            nextPt = tomorrowTimes.fajr.copy(isNext = true)
         } else {
-            (nextPt.timeMillis + 24 * 3600 * 1000L) - nowMillis
+            nextPt = salahTimes[nextIndex].copy(isNext = true)
+            currentPt = if (nextIndex == 0) {
+                // Before today's Fajr, the previous prayer is yesterday's Isha.
+                val yesterdayCalendar = (calendar.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_MONTH, -1)
+                }
+                val yesterdayOffset = timezoneOffsetAtLocalNoon(yesterdayCalendar, timezoneOffsetHours)
+                val yesterdayNoonMillis = (yesterdayCalendar.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val yesterdayTimes = calculateTimes(
+                    yesterdayCalendar,
+                    latitude,
+                    longitude,
+                    yesterdayOffset,
+                    method,
+                    juristic,
+                    yesterdayNoonMillis,
+                    timezoneId
+                )
+                yesterdayTimes.isha.copy(isCurrent = true)
+            } else {
+                salahTimes[nextIndex - 1].copy(isCurrent = true)
+            }
         }
 
-        val totalInterval = if (nextPt.timeMillis > currentPt.timeMillis) {
-            (nextPt.timeMillis - currentPt.timeMillis).toFloat()
-        } else {
-            (24 * 3600 * 1000L).toFloat()
-        }
+        val remaining = (nextPt.timeMillis - nowMillis).coerceAtLeast(0L)
+        val totalInterval = (nextPt.timeMillis - currentPt.timeMillis)
+            .coerceAtLeast(1L)
+            .toFloat()
         val elapsed = (nowMillis - currentPt.timeMillis).toFloat()
         val progress = (elapsed / totalInterval).coerceIn(0f, 1f)
 
@@ -231,11 +306,31 @@ object PrayerCalculator {
         return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5
     }
 
+    private fun timezoneOffsetAtLocalNoon(calendar: Calendar, fallbackOffsetHours: Double): Double {
+        // Some callers provide a UTC calendar plus a separate city offset.
+        // Preserve that offset instead of silently replacing it with UTC.
+        if (calendar.timeZone.id == "UTC" || calendar.timeZone.id == "GMT") {
+            return fallbackOffsetHours
+        }
+        val noon = (calendar.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return noon.timeZone.getOffset(noon.timeInMillis).toDouble() / (1000.0 * 60.0 * 60.0)
+    }
+
     private fun calculateHourAngle(alpha: Double, latitude: Double, declination: Double): Double {
+        return calculateHourAngleOrNull(alpha, latitude, declination)
+            ?: if (alpha < 0.0) 180.0 else 0.0
+    }
+
+    private fun calculateHourAngleOrNull(alpha: Double, latitude: Double, declination: Double): Double? {
         val cosHourAngle = (sin(Math.toRadians(alpha)) - sin(Math.toRadians(latitude)) * sin(Math.toRadians(declination))) /
                 (cos(Math.toRadians(latitude)) * cos(Math.toRadians(declination)))
-        val clamped = cosHourAngle.coerceIn(-1.0, 1.0)
-        return Math.toDegrees(acos(clamped))
+        if (!cosHourAngle.isFinite() || cosHourAngle !in -1.0..1.0) return null
+        return Math.toDegrees(acos(cosHourAngle))
     }
 
     private fun fixAngle(a: Double): Double {

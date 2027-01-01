@@ -11,27 +11,29 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // The only administrator is the verified owner Google/Firebase account.
+    // A client-editable Firestore role field must never grant admin privileges.
     function isAdmin() {
-      return isSignedIn() && (
-        request.auth.token.email.lower() == 'aqiffarooqui@gmail.com' ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN')
-      );
+      return isSignedIn()
+        && request.auth.token.email == 'aqiffarooqui@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     // User profile documents
     match /users/{userId} {
       // Normal users can create their own profile as standard free user only
-      allow create: if isOwner(userId)
-        && request.resource.data.role == 'USER'
-        && request.resource.data.isPremium == false;
+      allow create: if isAdmin()
+        || (isOwner(userId)
+          && request.resource.data.role == 'USER'
+          && request.resource.data.isPremium == false);
 
       // Normal users can update their profile (e.g. name, photo), but cannot touch role, isPremium, or planType
-      allow update: if (isOwner(userId)
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.isPremium == resource.data.isPremium
-          && request.resource.data.planType == resource.data.planType)
-        || isAdmin();
+      // Users may edit only basic profile fields. Entitlements, expiry, and roles
+      // are server/admin controlled and cannot be extended from a modified client.
+      allow update: if isAdmin()
+        || (isOwner(userId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName', 'photoUrl', 'lastLoginAt']));
 
       // Read allowed to owner or verified admin
       allow read: if isOwner(userId) || isAdmin();
@@ -51,6 +53,12 @@ service cloud.firestore {
       allow read: if true;
       // Only authenticated admin can update or publish pricing configurations
       allow write: if isAdmin();
+    }
+
+    // Server/admin-managed subscription entitlements.
+    match /entitlements/{entitlementId} {
+      allow read: if isAdmin() || isOwner(entitlementId);
+      allow create, update, delete: if isAdmin();
     }
 
     // App Announcements

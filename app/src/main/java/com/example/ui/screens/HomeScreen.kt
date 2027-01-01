@@ -223,7 +223,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Text(
-                                    text = "Ad-free • 5 Reciters • Historic Adhans • Qada Tracker",
+                                    text = "Premium Themes • Qada Tracker • Tasbih Tools",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                                 )
@@ -381,7 +381,7 @@ fun HomeScreen(
                                     color = EmeraldPrimary
                                 )
                                 Text(
-                                    text = "Instant verified Quran & Hadith citations",
+                                    text = "Source-aware Islamic guidance",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -393,71 +393,34 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Continue Quran & Hadith Cards
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Continue Hadith
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigate("hadith") },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = CardDefaults.outlinedCardBorder()
                 ) {
-                    // Continue Quran
-                    Card(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onNavigate("quran") },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = CardDefaults.outlinedCardBorder()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.MenuBook, contentDescription = "Quran", tint = EmeraldPrimary, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Continue Quran", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = uiState.lastQuranPosition?.let { "Surah ${it.surahName}" } ?: "Surah Al-Fatihah",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = uiState.lastQuranPosition?.let { "Ayah ${it.ayahNumber}" } ?: "Ayah 1",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.LibraryBooks, contentDescription = "Hadith", tint = Color(0xFFE65100), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Continue Hadith", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         }
-                    }
-
-                    // Continue Hadith
-                    Card(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onNavigate("hadith") },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = CardDefaults.outlinedCardBorder()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.LibraryBooks, contentDescription = "Hadith", tint = Color(0xFFE65100), modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Continue Hadith", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = uiState.lastHadithPosition?.bookName ?: "Sahih al-Bukhari",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = uiState.lastHadithPosition?.hadithNumber ?: "Hadith 1",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = uiState.lastHadithPosition?.bookName ?: "Sahih al-Bukhari",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = uiState.lastHadithPosition?.hadithNumber ?: "Hadith 1",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -491,12 +454,12 @@ fun HomeScreen(
                         onClick = { onNavigate("qibla") }
                     )
                     QuickActionCard(
-                        title = "Holy Quran",
-                        subtitle = "114 Surahs with Audio",
-                        icon = Icons.Default.MenuBook,
+                        title = "Hijri Calendar",
+                        subtitle = "Islamic dates & events",
+                        icon = Icons.Default.CalendarMonth,
                         accentColor = GoldSecondary,
                         modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("quran") }
+                        onClick = { onNavigate("calendar") }
                     )
                 }
 
@@ -581,69 +544,6 @@ fun HomeScreen(
                         accentColor = GoldSecondary,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onNavigate("admin") }
-                    )
-                }
-            }
-        }
-
-        // Daily Inspiration Card (Ayah of the Day)
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lightbulb,
-                            contentDescription = "Daily Verse",
-                            tint = GoldSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Verse of the Day",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = uiState.dailyVerse.arabic,
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "\"${uiState.dailyVerse.translation}\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = uiState.dailyVerse.reference,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
