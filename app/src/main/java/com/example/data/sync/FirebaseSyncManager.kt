@@ -473,17 +473,9 @@ object FirebaseSyncManager {
                     )
                 }
 
-                // If expired in cloud, update Firestore back to clean state
-                if (isPremiumCloud && expiresAtCloud != null && expiresAtCloud < now) {
-                    firestore.collection("users").document(uid).update(
-                        mapOf(
-                            "isPremium" to false,
-                            "planType" to "Free",
-                            "expiredAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                }
-
+                // Expired entitlements are downgraded locally. Protected Firestore
+                // entitlement fields are changed only by the trusted server/admin.
+                
                 // Update runtime SubscriptionManager
                 com.example.data.subscription.SubscriptionManager.updateEntitlementForUser(
                     email = email,
