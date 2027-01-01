@@ -10,6 +10,7 @@ import com.example.data.local.QuranReadingPosition
 import com.example.data.model.CalculationMethod
 import com.example.data.model.HadithRepository
 import com.example.data.model.HijriCalendarHelper
+import com.example.data.model.JuristicMethod
 import com.example.data.model.PrayerCalculator
 import com.example.data.model.QiblaCalculator
 import com.example.data.model.QuranRepository
@@ -236,6 +237,28 @@ class ExampleRobolectricTest {
         assertNotNull(times.asr)
         assertNotNull(times.maghrib)
         assertNotNull(times.isha)
+    }
+
+    @Test
+    fun `Asr stays between Dhuhr and Maghrib for both juristic methods`() {
+        val londonTimeZone = java.util.TimeZone.getTimeZone("Europe/London")
+        val date = Calendar.getInstance(londonTimeZone).apply {
+            clear()
+            set(2026, Calendar.MARCH, 28, 12, 0, 0)
+        }
+        for (juristic in listOf(JuristicMethod.HANAFI, JuristicMethod.STANDARD)) {
+            val times = PrayerCalculator.calculateTimes(
+                calendar = date,
+                latitude = 51.5074,
+                longitude = -0.1278,
+                timezoneOffsetHours = 0.0,
+                method = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+                juristic = juristic
+            )
+            assertTrue("$juristic: Dhuhr must precede Asr", times.dhuhr.timeMillis < times.asr.timeMillis)
+            assertTrue("$juristic: Asr must precede Maghrib", times.asr.timeMillis < times.maghrib.timeMillis)
+            assertTrue("$juristic: Maghrib must precede Isha", times.maghrib.timeMillis < times.isha.timeMillis)
+        }
     }
 
     @Test
