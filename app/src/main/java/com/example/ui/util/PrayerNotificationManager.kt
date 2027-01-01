@@ -15,7 +15,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.model.CalculationMethod
 import com.example.data.model.DailyPrayerTimes
+import com.example.data.model.JuristicMethod
 import com.example.data.model.PrayerCalculator
 import java.util.Calendar
 
