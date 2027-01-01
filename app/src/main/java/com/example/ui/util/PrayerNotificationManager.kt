@@ -156,7 +156,7 @@ object PrayerNotificationManager {
                 "Daily Islamic Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Daily inspirational reminders for Quran reading and prophetic Hadith contemplation."
+                description = "Daily Hadith and Dua reminders."
             }
 
             notificationManager.createNotificationChannel(prayerChannel)
