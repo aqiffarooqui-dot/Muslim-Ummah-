@@ -107,7 +107,11 @@ jobs:
             echo "has_release_secrets=true" >> $GITHUB_OUTPUT
           else
             echo "has_release_secrets=false" >> $GITHUB_OUTPUT
-            echo "Release signing secrets incomplete. Skipping release signing."
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] || [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+              echo "::error::A release was requested, but one or more signing secrets are missing. Configure KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD before publishing."
+              exit 1
+            fi
+            echo "Release signing secrets are not configured. CI debug build will continue; no release APK will be published."
           fi
 
       - name: Build Release APK (if secrets provided)
@@ -123,6 +127,25 @@ jobs:
             export KEYSTORE_PATH="$(pwd)/my-upload-key.jks"
           fi
           ./gradlew assembleRelease --stacktrace
+
+      - name: Verify Signed Release APK
+        if: steps.check_release.outputs.has_release_secrets == 'true'
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          echo "Verifying signed release: $APK_PATH"
+          ls -lh "$APK_PATH"
+          unzip -t "$APK_PATH" >/dev/null
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_DIR"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK_DIR/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          "$AAPT" dump badging "$APK_PATH" | grep -F "package: name='com.aistudio.muslimpro.mupv'"
+          "$AAPT" dump badging "$APK_PATH" | grep -F "versionName='1.0.1-beta.1'"
 
       - name: Upload Release APK to GitHub Artifacts
         if: steps.check_release.outputs.has_release_secrets == 'true'
