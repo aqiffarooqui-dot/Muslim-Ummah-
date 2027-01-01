@@ -103,7 +103,8 @@ class BootReceiver : BroadcastReceiver() {
                 longitude = longitude,
                 timezoneOffsetHours = effectiveTimezoneOffset,
                 method = method,
-                juristic = juristic
+                juristic = juristic,
+                timezoneId = cityTimeZone.id
             )
             PrayerNotificationManager.schedulePrayerNotifications(
                 context,
@@ -122,7 +123,8 @@ class BootReceiver : BroadcastReceiver() {
                 prefs.getBoolean("tahajjud_reminder_enabled", false),
                 latitude,
                 longitude,
-                effectiveTimezoneOffset
+                effectiveTimezoneOffset,
+                cityTimeZone.id
             )
         }
     }
@@ -349,7 +351,8 @@ object PrayerNotificationManager {
         enabled: Boolean,
         latitude: Double,
         longitude: Double,
-        timezoneOffsetHours: Double
+        timezoneOffsetHours: Double,
+        timezoneId: String? = null
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
@@ -368,14 +371,31 @@ object PrayerNotificationManager {
         val reminderOffset = 30L * 60L * 1000L
         var triggerAt = fajrMillis - reminderOffset
         if (triggerAt <= System.currentTimeMillis()) {
-            val tomorrow = Calendar.getInstance().apply {
+            val cityTimeZone = timezoneId?.takeIf { it.isNotBlank() }
+                ?.let { TimeZone.getTimeZone(it) }
+                ?: TimeZone.getTimeZone(String.format(
+                    Locale.US, "GMT%s%02d:%02d",
+                    if (timezoneOffsetHours >= 0) "+" else "-",
+                    kotlin.math.abs((timezoneOffsetHours * 60.0).toInt()) / 60,
+                    kotlin.math.abs((timezoneOffsetHours * 60.0).toInt()) % 60
+                ))
+            val tomorrow = Calendar.getInstance(cityTimeZone).apply {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
+            val tomorrowNoon = (tomorrow.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val tomorrowOffset = cityTimeZone.getOffset(tomorrowNoon.timeInMillis).toDouble() /
+                (1000.0 * 60.0 * 60.0)
             triggerAt = PrayerCalculator.calculateTimes(
                 calendar = tomorrow,
                 latitude = latitude,
                 longitude = longitude,
-                timezoneOffsetHours = timezoneOffsetHours
+                timezoneOffsetHours = tomorrowOffset,
+                timezoneId = cityTimeZone.id
             ).fajr.timeMillis - reminderOffset
         }
         if (triggerAt > System.currentTimeMillis()) {
