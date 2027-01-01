@@ -94,6 +94,14 @@ fun MainAppScreen(
         )
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showStatus("Notifications are disabled. Enable them in Android app settings to receive reminders.")
+        }
+    }
+
     // Root Navigation Protection: Mandatory Authentication via Firebase
     if (uiState.currentUser == null) {
         LoginScreen(
@@ -117,6 +125,17 @@ fun MainAppScreen(
             modifier = modifier
         )
         return
+    }
+
+    LaunchedEffect(uiState.currentUser?.uid) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     // System Back Handler
