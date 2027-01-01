@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.data.announcement.AnnouncementManager
+import com.example.data.notification.FcmPushGateway
 import com.example.data.announcement.AnnouncementType
 import com.example.data.announcement.AppAnnouncement
 import com.example.ui.viewmodel.MuslimUiState
@@ -52,7 +53,16 @@ fun AdminAnnouncementsScreen(
     var publishNow by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var relayUrl by remember { mutableStateOf("") }
+    var relaySaving by remember { mutableStateOf(false) }
+    var relayStatus by remember { mutableStateOf<String?>(null) }
     val adminEmail = uiState.currentUser?.email.orEmpty()
+
+    androidx.compose.runtime.LaunchedEffect(uiState.isAdmin) {
+        if (uiState.isAdmin) {
+            FcmPushGateway.loadRelayUrl().onSuccess { relayUrl = it.orEmpty() }
+        }
+    }
 
     if (!uiState.isAdmin || adminEmail.isBlank()) {
         Column(modifier = modifier.fillMaxSize().padding(24.dp)) {
@@ -74,6 +84,51 @@ fun AdminAnnouncementsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Push notification setup", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Paste the deployed free Google Apps Script Web App URL. Leave blank to keep in-app announcements only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = relayUrl,
+                        onValueChange = { relayUrl = it },
+                        label = { Text("Apps Script Web App URL") },
+                        placeholder = { Text("https://script.google.com/macros/s/.../exec") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            if (relaySaving) return@Button
+                            relaySaving = true
+                            relayStatus = null
+                            scope.launch {
+                                val result = FcmPushGateway.saveRelayUrl(relayUrl)
+                                relaySaving = false
+                                relayStatus = if (result.isSuccess) {
+                                    if (relayUrl.isBlank()) "Push relay disabled." else "Push relay URL saved."
+                                } else {
+                                    "Could not save relay URL: ${result.exceptionOrNull()?.localizedMessage ?: "unknown error"}"
+                                }
+                            }
+                        },
+                        enabled = !relaySaving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (relaySaving) CircularProgressIndicator()
+                        else Text("Save push configuration")
+                    }
+                    relayStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -111,24 +166,34 @@ fun AdminAnnouncementsScreen(
                             busy = true
                             status = null
                             scope.launch {
-                                val result = AnnouncementManager.saveOrPublishAnnouncement(
-                                    AppAnnouncement(
-                                        id = "announcement_${System.currentTimeMillis()}",
-                                        title = title.trim(),
-                                        message = message.trim(),
-                                        type = AnnouncementType.GENERAL,
-                                        isActive = publishNow,
-                                        createdAtMillis = System.currentTimeMillis()
-                                    ),
-                                    adminEmail
+                                val announcement = AppAnnouncement(
+                                    id = "announcement_${System.currentTimeMillis()}",
+                                    title = title.trim(),
+                                    message = message.trim(),
+                                    type = AnnouncementType.GENERAL,
+                                    isActive = publishNow,
+                                    createdAtMillis = System.currentTimeMillis()
                                 )
+                                val result = AnnouncementManager.saveOrPublishAnnouncement(announcement, adminEmail)
                                 busy = false
-                                status = if (result.isSuccess) {
+                                if (result.isSuccess) {
                                     title = ""
                                     message = ""
-                                    "Announcement saved."
+                                    status = if (publishNow) {
+                                        val pushResult = FcmPushGateway.sendAnnouncement(
+                                            announcement.title,
+                                            announcement.message,
+                                            announcement.id
+                                        )
+                                        pushResult.fold(
+                                            onSuccess = { sent -> "Announcement published in-app; push sent to $sent registered device(s)." },
+                                            onFailure = { error -> "Announcement published in-app; push not sent: ${error.localizedMessage ?: "relay not configured"}" }
+                                        )
+                                    } else {
+                                        "Announcement saved as inactive."
+                                    }
                                 } else {
-                                    "Could not publish: ${result.exceptionOrNull()?.localizedMessage ?: "permission or network error"}"
+                                    status = "Could not publish: ${result.exceptionOrNull()?.localizedMessage ?: "permission or network error"}"
                                 }
                             }
                         },
@@ -144,7 +209,7 @@ fun AdminAnnouncementsScreen(
                     }
                     status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                     Text(
-                        "Push notifications are separate and will not be sent until the FCM delivery service is configured.",
+                        "When the free push relay is configured, publishing an active announcement also sends a push notification.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
