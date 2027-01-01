@@ -929,7 +929,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             longitude = city.longitude,
             timezoneOffsetHours = effectiveOffsetHours,
             method = _uiState.value.calculationMethod,
-            juristic = _uiState.value.juristicMethod
+            juristic = _uiState.value.juristicMethod,
+            timezoneId = cityTimeZone.id
         )
         _uiState.update {
             it.copy(
