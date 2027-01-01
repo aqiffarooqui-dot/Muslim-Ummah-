@@ -141,13 +141,11 @@ fun PaywallModal(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BenefitItem("1. Ad-free experience")
+                BenefitItem("1. Premium themes and visual customization")
                 BenefitItem("2. Source-aware AI assistant with cautious, limited guidance")
                 BenefitItem("3. Advanced fasting and Qada tracking tools")
-                BenefitItem("4. Premium themes and visual customization")
+                BenefitItem("4. Custom Dhikr routines and Tasbih history")
                 BenefitItem("5. Supported cloud sync for notes and bookmarks")
-                BenefitItem("6. Advanced Tasbih presets and Dhikr history")
-                BenefitItem("7. Additional Ruqyah and Dua tools where available")
             }
 
             Spacer(modifier = Modifier.height(18.dp))
