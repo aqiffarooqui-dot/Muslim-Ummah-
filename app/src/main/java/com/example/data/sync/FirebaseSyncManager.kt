@@ -457,6 +457,11 @@ object FirebaseSyncManager {
                 val isPremiumCloud = userDoc.getBoolean("isPremium") ?: false
                 val planTypeCloud = userDoc.getString("planType") ?: "Free"
                 val expiresAtCloud = userDoc.getLong("expiresAt")
+                val entitlementSource = when (userDoc.getString("entitlementSource")) {
+                    "GOOGLE_PLAY" -> com.example.data.subscription.EntitlementSource.GOOGLE_PLAY
+                    "ADMIN_GRANT" -> com.example.data.subscription.EntitlementSource.ADMIN_GRANT
+                    else -> com.example.data.subscription.EntitlementSource.DEFAULT
+                }
                 val now = System.currentTimeMillis()
 
                 val isStillActive = isPremiumCloud && (expiresAtCloud == null || expiresAtCloud >= now)
@@ -481,7 +486,8 @@ object FirebaseSyncManager {
                     email = email,
                     isPremium = isStillActive,
                     planType = finalPlan,
-                    expiresAt = if (isStillActive) expiresAtCloud else null
+                    expiresAt = if (isStillActive) expiresAtCloud else null,
+                    source = entitlementSource
                 )
                 Log.d(TAG, "Synced cloud entitlement for $email: isPremium=$isStillActive, plan=$finalPlan")
             }
