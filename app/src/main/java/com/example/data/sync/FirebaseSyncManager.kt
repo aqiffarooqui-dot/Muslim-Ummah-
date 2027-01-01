@@ -2,6 +2,7 @@ package com.example.data.sync
 
 import android.util.Log
 import com.example.data.local.*
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -62,9 +63,18 @@ object FirebaseSyncManager {
     suspend fun applyServerUserProfile(user: AppUser): AppUser = withContext(Dispatchers.IO) {
         if (user.uid.isBlank()) return@withContext user.copy(role = "USER", isPremium = false, planType = "Free")
         try {
+            val isVerifiedOwnerAdmin = user.email.equals("aqiffarooqui@gmail.com", ignoreCase = true) &&
+                FirebaseAuth.getInstance().currentUser?.isEmailVerified == true
             val snapshot = firestore.collection("users").document(user.uid).get().await()
-            if (!snapshot.exists()) return@withContext user.copy(role = "USER", isPremium = false, planType = "Free")
-            val role = snapshot.getString("role")?.uppercase()?.takeIf { it == "ADMIN" } ?: "USER"
+            if (!snapshot.exists()) {
+                return@withContext user.copy(
+                    role = if (isVerifiedOwnerAdmin) "ADMIN" else "USER",
+                    isPremium = isVerifiedOwnerAdmin,
+                    planType = if (isVerifiedOwnerAdmin) "Admin Access" else "Free"
+                )
+            }
+            val storedRole = snapshot.getString("role")?.uppercase()?.takeIf { it == "ADMIN" } ?: "USER"
+            val role = if (isVerifiedOwnerAdmin) "ADMIN" else storedRole
             val rawIsPremium = snapshot.getBoolean("isPremium") == true
             val expiresAt = snapshot.getLong("expiresAt")
             val isExpired = expiresAt != null && expiresAt > 0 && expiresAt < System.currentTimeMillis()
