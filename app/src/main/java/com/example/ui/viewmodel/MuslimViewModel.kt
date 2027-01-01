@@ -15,6 +15,7 @@ import com.example.data.subscription.PremiumEntitlement
 import com.example.data.subscription.SubscriptionManager
 import com.example.data.subscription.SubscriptionTier
 import com.example.data.sync.FirebaseSyncManager
+import com.example.data.notification.FcmTokenRegistrar
 import com.example.ui.theme.AppThemeType
 import com.example.ui.theme.ThemeManager
 import com.example.ui.util.AudioPlaybackState
@@ -460,6 +461,13 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
 
     fun signOutUser(context: Context) {
         viewModelScope.launch {
+            val uid = _uiState.value.currentUser?.uid.orEmpty()
+            if (uid.isNotBlank()) {
+                // Delete the FCM token while FirebaseAuth still has permission to
+                // write to users/{uid}/deviceTokens/{token}; cleanup after sign-out
+                // would be rejected by the owner-only Firestore rule.
+                runCatching { FcmTokenRegistrar.unregisterBeforeSignOut(context, uid) }
+            }
             GoogleAuthManager.signOut(context)
             _uiState.update {
                 it.copy(
