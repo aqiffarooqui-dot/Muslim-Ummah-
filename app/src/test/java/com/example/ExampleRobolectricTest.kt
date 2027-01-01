@@ -239,6 +239,44 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `prayer transition skips sunrise and rolls to next day Fajr`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+        }
+        val base = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = 0L
+        )
+        val afterFajr = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = base.fajr.timeMillis + 60L * 60L * 1000L
+        )
+        assertEquals("Dhuhr", afterFajr.nextPrayer.name)
+
+        val afterIsha = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 28.6139,
+            longitude = 77.2090,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.KARACHI,
+            nowMillis = base.isha.timeMillis + 60_000L
+        )
+        assertEquals("Isha", afterIsha.currentPrayer.name)
+        assertEquals("Fajr", afterIsha.nextPrayer.name)
+        assertEquals(base.fajr.timeMillis + 24L * 60L * 60L * 1000L, afterIsha.nextPrayer.timeMillis)
+        assertTrue(afterIsha.timeRemainingMillis > 0L)
+    }
+
+    @Test
     fun `prayer instants stay timezone correct for selected city`() {
         val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear()
