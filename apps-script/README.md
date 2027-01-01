@@ -30,6 +30,7 @@ The Apps Script:
 7. In Muslim Ummah, sign in with the verified admin account, open **Admin → Announcements**, paste the URL under **Push notification setup**, and save.
 8. Publish a short test announcement. The app reports the number of device notifications accepted by FCM.
 9. Keep `PLAY_PURCHASE_VERIFICATION_ENABLED` false until Play Console API access is confirmed. When it is true, the Android app enables checkout only after the relay health endpoint confirms server verification is ready. Each purchase token is then checked with Google Play Developer API before Firestore Premium access is granted.
+10. After the Play Console API setup is confirmed, run `setupSubscriptionSyncTrigger` once from the Apps Script editor and approve its requested permissions. It schedules a free six-hour refresh to sync subscription renewals, cancellations, refunds, and expiries to Firestore.
 
 ## Important
 
@@ -38,6 +39,7 @@ The Apps Script:
 - Android 13+ users must grant notification permission. Users must also be signed in at least once so their device token can be registered.
 - Apps Script quotas and execution time limits apply. This is suitable as a free beta relay for modest volumes, not a guaranteed high-volume production messaging platform.
 - Google Play purchase verification requires a Play Console API-linked service account. The Android app binds each purchase to the signed-in Firebase UID using a SHA-256 obfuscated account ID; the relay checks that binding before granting entitlement. Until Play API access is correctly configured and explicitly enabled in Script Properties, checkout remains disabled rather than accepting payment without server verification.
+- The six-hour Apps Script trigger is a best-effort free sync subject to Apps Script quotas. It does not replace Play Real-time Developer Notifications for high-volume production workloads.
 - This does not require Firebase Blaze. Firebase Authentication, Firestore, and FCM still need to be enabled in the existing project.
 - Firestore rules in the repository must be deployed separately. The Apps Script service account uses Google Cloud IAM for its server-side Firestore access.
 
