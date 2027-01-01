@@ -254,6 +254,10 @@ class ExampleRobolectricTest {
         )
         assertTrue("Fajr must remain before sunrise", times.fajr.timeMillis < times.sunrise.timeMillis)
         assertTrue("Isha must remain after sunset", times.isha.timeMillis > times.maghrib.timeMillis)
+        val fajrLeadHours = (times.sunrise.timeMillis - times.fajr.timeMillis) / 3_600_000.0
+        val ishaDelayHours = (times.isha.timeMillis - times.maghrib.timeMillis) / 3_600_000.0
+        assertTrue("Fajr fallback should use the short summer night portion", fajrLeadHours in 0.5..3.0)
+        assertTrue("Isha fallback should use the short summer night portion", ishaDelayHours in 0.5..3.0)
         assertTrue(times.allList.all { it.timeString.isNotBlank() })
     }
 
