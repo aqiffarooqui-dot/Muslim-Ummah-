@@ -206,7 +206,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 country = prayerPrefs.getString("city_country", fallbackCity.country) ?: fallbackCity.country,
                 latitude = prayerPrefs.getFloat("city_latitude", fallbackCity.latitude.toFloat()).toDouble(),
                 longitude = prayerPrefs.getFloat("city_longitude", fallbackCity.longitude.toFloat()).toDouble(),
-                timezoneOffsetHours = prayerPrefs.getFloat("city_timezone_offset", fallbackCity.timezoneOffsetHours.toFloat()).toDouble()
+                timezoneOffsetHours = prayerPrefs.getFloat("city_timezone_offset", fallbackCity.timezoneOffsetHours.toFloat()).toDouble(),
+                timezoneId = prayerPrefs.getString("city_timezone_id", fallbackCity.timezoneId)
             )
         } else fallbackCity
         _uiState.update {
@@ -830,6 +831,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             .putFloat("city_latitude", city.latitude.toFloat())
             .putFloat("city_longitude", city.longitude.toFloat())
             .putFloat("city_timezone_offset", city.timezoneOffsetHours.toFloat())
+            .putString("city_timezone_id", city.timezoneId)
             .apply()
         _uiState.update { it.copy(selectedCity = city) }
         recalculatePrayerTimes()
@@ -882,9 +884,15 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
         val sign = if (offsetMinutes >= 0) "+" else "-"
         val absoluteOffset = kotlin.math.abs(offsetMinutes)
-        val cityTimeZone = java.util.TimeZone.getTimeZone(
-            String.format(Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60)
+        val fixedOffsetZone = String.format(
+            Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60
         )
+        val cityTimeZone = city.timezoneId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { java.util.TimeZone.getTimeZone(it) }
+            ?: java.util.TimeZone.getTimeZone(fixedOffsetZone)
+        val effectiveOffsetHours = cityTimeZone.getOffset(System.currentTimeMillis()).toDouble() /
+            (1000.0 * 60.0 * 60.0)
         val cityCalendar = Calendar.getInstance(cityTimeZone)
         val cityDateKey = String.format(
             Locale.US,
@@ -897,7 +905,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             calendar = cityCalendar,
             latitude = city.latitude,
             longitude = city.longitude,
-            timezoneOffsetHours = city.timezoneOffsetHours,
+            timezoneOffsetHours = effectiveOffsetHours,
             method = _uiState.value.calculationMethod,
             juristic = _uiState.value.juristicMethod
         )
@@ -919,7 +927,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             val duaEnabled = prefs.getBoolean("daily_dua_reminder_enabled", true)
             val tahajjudEnabled = prefs.getBoolean("tahajjud_reminder_enabled", false)
             val fingerprint = listOf(
-                cityDateKey, city.name, city.latitude, city.longitude,
+                cityDateKey, city.name, city.latitude, city.longitude, cityTimeZone.id, effectiveOffsetHours,
                 _uiState.value.calculationMethod.name, _uiState.value.juristicMethod.name,
                 prayerEnabled, quranEnabled, hadithEnabled, duaEnabled, tahajjudEnabled
             ).joinToString("|")
