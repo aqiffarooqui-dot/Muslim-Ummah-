@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 sealed class BillingConnectionState {
     data object Disconnected : BillingConnectionState()
@@ -201,8 +202,20 @@ object PlayBillingManager : PurchasesUpdatedListener {
                 }
                 .build()
 
+            val firebaseUid = FirebaseAuth.getInstance().currentUser?.uid
+            if (firebaseUid.isNullOrBlank()) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Sign in to your Muslim Ummah account before purchasing Premium.")
+                }
+                return@launch
+            }
+            val obfuscatedAccountId = MessageDigest.getInstance("SHA-256")
+                .digest(firebaseUid.toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte) }
+
             val billingFlowParams = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(listOf(productDetailsParams))
+                .setObfuscatedAccountId(obfuscatedAccountId)
                 .build()
 
             withContext(Dispatchers.Main) {
