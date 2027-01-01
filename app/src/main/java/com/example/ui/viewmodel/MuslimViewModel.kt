@@ -192,6 +192,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     val hadithNotes: StateFlow<List<HadithNote>>
 
     private var timerJob: Job? = null
+    private var prayerTrackerJob: Job? = null
     private var lastAlarmScheduleFingerprint: String? = null
     private var lastObservedPrayerTrackerDateKey: String? = null
 
@@ -793,7 +794,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
         }.format(Date())
         if (lastObservedPrayerTrackerDateKey == todayKey) return
         lastObservedPrayerTrackerDateKey = todayKey
-        viewModelScope.launch {
+        // Only the currently selected city's day may update the visible tracker.
+        // Cancel the previous Room flow when the selected timezone crosses midnight
+        // or the user switches to a city on a different local date.
+        prayerTrackerJob?.cancel()
+        prayerTrackerJob = viewModelScope.launch {
             repository.getPrayerTracker(todayKey).collect { record ->
                 if (record != null) {
                     _uiState.update { it.copy(prayerTracker = record) }
