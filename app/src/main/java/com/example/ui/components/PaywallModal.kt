@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.subscription.BillingConnectionState
 import com.example.data.subscription.PlayBillingManager
+import com.example.data.subscription.PlayPurchaseVerifier
 import com.example.data.subscription.SubscriptionPlanConfig
 import com.example.data.subscription.SubscriptionPricingManager
 import com.example.ui.theme.EmeraldPrimary
@@ -50,6 +51,13 @@ fun PaywallModal(
     val playProducts by PlayBillingManager.availableProducts.collectAsState()
     val billingStatusMsg by PlayBillingManager.billingStatusMessage.collectAsState()
     val isPurchasing by PlayBillingManager.isPurchasing.collectAsState()
+    var purchaseVerificationReady by remember { mutableStateOf(false) }
+    var verificationCheckComplete by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        purchaseVerificationReady = runCatching { PlayPurchaseVerifier.isConfigured() }.getOrDefault(false)
+        verificationCheckComplete = true
+    }
 
     var selectedPlanId by remember(availablePlans) {
         mutableStateOf(availablePlans.find { it.id == "plan_1_year" }?.id ?: availablePlans.firstOrNull()?.id ?: "plan_1_month")
@@ -180,7 +188,8 @@ fun PaywallModal(
                     }
                 },
                 enabled = !isPurchasing && selectedPlan != null &&
-                    selectedPlayProduct != null && billingState is BillingConnectionState.Connected,
+                    selectedPlayProduct != null && billingState is BillingConnectionState.Connected &&
+                    verificationCheckComplete && purchaseVerificationReady,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -204,6 +213,24 @@ fun PaywallModal(
                         color = Color.White
                     )
                 }
+            }
+
+            if (verificationCheckComplete && !purchaseVerificationReady) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Secure Google Play verification is not configured yet. Checkout is temporarily unavailable.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            } else if (!verificationCheckComplete) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Checking secure purchase verification…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
