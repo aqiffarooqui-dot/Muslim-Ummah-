@@ -780,7 +780,18 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     // ==========================================
 
     private fun observePrayerTracker() {
-        val todayKey = dateFormat.format(Date())
+        val city = _uiState.value.selectedCity
+        val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
+        val sign = if (offsetMinutes >= 0) "+" else "-"
+        val absoluteOffset = kotlin.math.abs(offsetMinutes)
+        val trackerTimeZone = city.timezoneId?.takeIf { it.isNotBlank() }
+            ?.let { java.util.TimeZone.getTimeZone(it) }
+            ?: java.util.TimeZone.getTimeZone(
+                String.format(Locale.US, "GMT%s%02d:%02d", sign, absoluteOffset / 60, absoluteOffset % 60)
+            )
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = trackerTimeZone
+        }.format(Date())
         if (lastObservedPrayerTrackerDateKey == todayKey) return
         lastObservedPrayerTrackerDateKey = todayKey
         viewModelScope.launch {
