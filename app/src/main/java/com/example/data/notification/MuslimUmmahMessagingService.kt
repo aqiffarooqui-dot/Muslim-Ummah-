@@ -11,6 +11,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.tasks.await
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.RemoteMessage
@@ -142,6 +144,28 @@ object FcmTokenRegistrar {
                 .addOnCompleteListener { writeCurrent() }
         } else {
             writeCurrent()
+        }
+    }
+
+    suspend fun unregisterBeforeSignOut(context: Context, uid: String) {
+        if (uid.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedUid = prefs.getString(KEY_UID, null)
+        val storedToken = prefs.getString(KEY_TOKEN, null)
+        val currentToken = runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull()
+        val tokens = buildList {
+            if (storedUid == uid) storedToken?.takeIf { it.isNotBlank() }?.let(::add)
+            currentToken?.takeIf { it.isNotBlank() }?.let(::add)
+        }.distinct()
+
+        val firestore = FirebaseFirestore.getInstance()
+        for (token in tokens) {
+            firestore.collection("users").document(uid)
+                .collection("deviceTokens").document(token)
+                .delete().await()
+        }
+        if (storedUid == uid) {
+            prefs.edit().remove(KEY_UID).remove(KEY_TOKEN).apply()
         }
     }
 
