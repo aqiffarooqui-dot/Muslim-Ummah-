@@ -426,6 +426,18 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `tabular hijri calendar converts known Ramadan date`() {
+        val gregorian = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            set(2024, Calendar.MARCH, 11, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val hijriDate = HijriCalendarHelper.getHijriDate(gregorian)
+        assertEquals(1445, hijriDate.year)
+        assertEquals(9, hijriDate.monthNumber)
+        assertEquals(1, hijriDate.day)
+    }
+
+    @Test
     fun `hijri calendar helper returns valid year and month`() {
         val hijriDate = HijriCalendarHelper.getHijriDate()
         assertTrue(hijriDate.year >= 1445)
