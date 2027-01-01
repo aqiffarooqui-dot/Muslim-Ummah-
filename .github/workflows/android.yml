@@ -77,12 +77,17 @@ jobs:
 
       - name: Check for Release Signing Secrets
         id: check_release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_ALIAS }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "has_release_secrets=true" >> $GITHUB_OUTPUT
           else
             echo "has_release_secrets=false" >> $GITHUB_OUTPUT
-            echo "Release secrets not provided. Skipping release signing."
+            echo "Release signing secrets incomplete. Skipping release signing."
           fi
 
       - name: Build Release APK (if secrets provided)
