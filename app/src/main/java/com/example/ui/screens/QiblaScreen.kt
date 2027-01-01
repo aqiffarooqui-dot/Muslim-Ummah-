@@ -148,6 +148,22 @@ fun QiblaScreen(
             }
         }
 
+        if (!uiState.isSensorAvailable) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Live compass sensor is unavailable on this device. The Qibla bearing is still calculated, but rotate-to-align guidance cannot work.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
         // Compass Centerpiece
         Box(
             modifier = Modifier
