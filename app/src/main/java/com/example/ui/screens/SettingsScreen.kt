@@ -321,7 +321,13 @@ fun SettingsScreen(
                                 android.provider.Settings.EXTRA_APP_PACKAGE,
                                 context.packageName
                             )
-                            runCatching { context.startActivity(intent) }
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                val appDetailsIntent = android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:${context.packageName}")
+                                )
+                                runCatching { context.startActivity(appDetailsIntent) }
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
