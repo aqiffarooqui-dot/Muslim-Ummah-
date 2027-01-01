@@ -97,6 +97,12 @@ fun SettingsScreen(
                 ?.getNotificationChannel("muslim_ummah_updates")?.importance
         } else null
     }
+    val reminderChannelImportance = remember(context, notificationStatusRevision) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.getNotificationChannel("channel_daily_reminders")?.importance
+        } else null
+    }
 
     val recitersList = listOf(
         "Sheikh Mishary Rashid Alafasy",
@@ -365,16 +371,19 @@ fun SettingsScreen(
                         text = buildString {
                             append(if (appNotificationsAllowed) "App notifications: allowed" else "App notifications: BLOCKED")
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                append("\\nPrayer channel: ")
+                                append("\nPrayer channel: ")
                                 append(if (prayerChannelImportance == null) "not created" else if (prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
-                                append("\\nMessage updates channel: ")
+                                append("\nMessage updates channel: ")
                                 append(if (fcmChannelImportance == null) "not created yet" else if (fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
+                                append("\nDaily reminders channel: ")
+                                append(if (reminderChannelImportance == null) "not created yet" else if (reminderChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE) "blocked" else "enabled")
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (!appNotificationsAllowed ||
                             prayerChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE ||
-                            fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE
+                            fcmChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE ||
+                            reminderChannelImportance == android.app.NotificationManager.IMPORTANCE_NONE
                         ) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                     )
