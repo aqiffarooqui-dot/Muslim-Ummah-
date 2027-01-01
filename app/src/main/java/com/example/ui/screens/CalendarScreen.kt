@@ -128,6 +128,13 @@ fun CalendarScreen(
                 }
             }
 
+            Text(
+                text = "Hijri dates are calculated estimates. Local moon-sighting announcements may differ by one day.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp, horizontal = 4.dp)
+            )
+
             Spacer(modifier = Modifier.height(20.dp))
 
             // Fasting Sunnah Info Card
