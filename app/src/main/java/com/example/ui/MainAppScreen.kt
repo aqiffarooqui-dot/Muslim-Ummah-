@@ -283,10 +283,7 @@ fun MainAppScreen(
                     },
                     onOpenPaywall = { viewModel.showPaywall("Muslim Ummah Premium") }
                 )
-                Screen.AiAssistant -> MuslimUmmahAiScreen(
-                    uiState = uiState,
-                    onShowPaywall = { viewModel.showPaywall(it) }
-                )
+                Screen.AiAssistant -> AiComingSoonScreen()
                 Screen.MyJourney -> MyJourneyScreen(
                     uiState = uiState,
                     tasbihHistory = tasbihHistory,
