@@ -11,9 +11,9 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 /**
@@ -24,7 +24,9 @@ class MuslimUmmahMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        registerToken(token)
+        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+            FcmTokenRegistrar.register(applicationContext, uid, token)
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -37,25 +39,6 @@ class MuslimUmmahMessagingService : FirebaseMessagingService() {
             ?: message.data["message"]
             ?: return
         showNotification(title, body, message.data["announcementId"])
-    }
-
-    private fun registerToken(token: String) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        FirebaseFirestore.getInstance()
-            .collection("users")
-            .document(uid)
-            .collection("deviceTokens")
-            .document(token)
-            .set(
-                mapOf(
-                    "token" to token,
-                    "platform" to "android",
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            .addOnFailureListener { error ->
-                android.util.Log.w(TAG, "Could not register FCM token: ${error.message}")
-            }
     }
 
     private fun showNotification(title: String, body: String, announcementId: String?) {
@@ -103,5 +86,72 @@ class MuslimUmmahMessagingService : FirebaseMessagingService() {
     companion object {
         private const val TAG = "MuslimUmmahFCM"
         private const val CHANNEL_ID = "muslim_ummah_updates"
+    }
+}
+
+
+/**
+ * Keeps one current FCM token per signed-in account and removes stale token
+ * registrations when an account changes or Firebase rotates the device token.
+ */
+object FcmTokenRegistrar {
+    private const val PREFS = "muslim_ummah_fcm_registration"
+    private const val KEY_UID = "registered_uid"
+    private const val KEY_TOKEN = "registered_token"
+
+    fun register(context: Context, uid: String, token: String) {
+        if (uid.isBlank() || token.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldUid = prefs.getString(KEY_UID, null)
+        val oldToken = prefs.getString(KEY_TOKEN, null)
+        val firestore = FirebaseFirestore.getInstance()
+
+        val writeCurrent = {
+            firestore.collection("users")
+                .document(uid)
+                .collection("deviceTokens")
+                .document(token)
+                .set(
+                    mapOf(
+                        "token" to token,
+                        "platform" to "android",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .addOnSuccessListener {
+                    prefs.edit().putString(KEY_UID, uid).putString(KEY_TOKEN, token).apply()
+                }
+                .addOnFailureListener { error ->
+                    android.util.Log.w("MuslimUmmahFCM", "Token registration failed: ${error.message}")
+                }
+        }
+
+        if (!oldUid.isNullOrBlank() && !oldToken.isNullOrBlank() &&
+            (oldUid != uid || oldToken != token)
+        ) {
+            firestore.collection("users").document(oldUid)
+                .collection("deviceTokens").document(oldToken)
+                .delete()
+                .addOnCompleteListener { writeCurrent() }
+        } else {
+            writeCurrent()
+        }
+    }
+
+    fun unregister(context: Context, uid: String, currentToken: String?) {
+        if (uid.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedUid = prefs.getString(KEY_UID, null)
+        val storedToken = prefs.getString(KEY_TOKEN, null)
+        val token = currentToken?.takeIf { it.isNotBlank() } ?: storedToken
+        if (storedUid != uid || token.isNullOrBlank()) return
+
+        FirebaseFirestore.getInstance()
+            .collection("users").document(uid)
+            .collection("deviceTokens").document(token)
+            .delete()
+            .addOnCompleteListener {
+                prefs.edit().remove(KEY_UID).remove(KEY_TOKEN).apply()
+            }
     }
 }
