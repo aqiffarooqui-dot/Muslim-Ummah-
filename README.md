@@ -8,17 +8,19 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 
 - **Prayer Times & Countdown**: Astronomical calculation (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) with live second-by-second countdown. Supports Muslim World League, ISNA, Umm Al-Qura, Egyptian, and Karachi calculation methods with Shafi/Hanafi Asr juristic options.
 - **Qibla Compass**: Great-circle trigonometry direction to Kaaba in Makkah with real-time sensor rotation and haptic alignment feedback.
-- **Quran catalog**: 114 Surah and 30 Juz metadata, plus selected local verse excerpts and audio recitation streaming. **The complete 6,236-ayah Arabic/translation corpus is not yet bundled; do not treat the current local text as a complete Mushaf.**
+- **Quran**: The Quran tab remains in navigation but currently displays **Coming Soon**. Quran reading, verse excerpts, and recitation controls are intentionally disabled until a complete, source-verified 6,236-ayah corpus and translations are ready.
 - **Digital Tasbih**: Tactile circular tap counter with vibration haptics, presets (*SubhanAllah*, *Alhamdulillah*, *Allahu Akbar*, etc.), lap tracking, and persistent Room log history.
 - **Hisn al-Muslim (Duas & Azkar)**: Categorized daily supplications with Arabic, transliteration, English meaning, and references.
 - **99 Names of Allah**: Asma'ul Husna with meanings, transliterations, and spiritual reflection notes.
 - **Islamic Calendar & Fasting**: Hijri date converter, Islamic holidays timeline, and Sunnah fasting guide.
 - **Google Sign-In & Admin Console**:
-  - Admin access is intended to be granted by the Firestore user profile `role: ADMIN`; never rely on a hardcoded admin email.
+  - The verified owner account `aqiffarooqui@gmail.com` is authorized as ADMIN; Firestore role profiles are also supported.
   - Admin management dashboard for user and subscription management.
+  - Admin announcement publishing is available in-app; remote push delivery is not active until a secure server-side FCM sender is configured and deployed.
+  - Updated Firestore rules restrict users from changing roles, premium entitlements, or subscription expiry fields. Rules still require deployment to the Firebase project.
 - **Premium Subscription Features** (approved plans: 7 days ₹49, 1 month ₹129, 3 months ₹299, 9 months ₹649):
   - 100% Ad-Free interface
-  - 5 Quran Reciters (Mishary, Abdul Basit, As-Sudais, Ash-Shuraim, Al-Ghamdi)
+  - Multiple Quran reciters and offline audio are planned; currently unavailable while the Quran experience is Coming Soon.
   - Historic Adhan Voice Alerts (Makkah, Madinah, Al-Aqsa, Cairo)
   - Ramadan & Qada Prayer Tracker (Suhoor, Iftar, missed prayer tallies)
   - Audio Ruqyah and customized dhikr routines
@@ -29,7 +31,9 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 
 - Hadith collection metadata exists, but the full source-verified corpus, exact numbering, grades, and all translations still require import and verification. Records without verified grades/references are labelled unverified.
 - The local Islamic AI engine is retrieval/preset based; a live generative AI connection is not configured by this README. Preset citations are suppressed until source verification is available.
-- Google Play subscription renewal, refunds, and server-side purchase-token verification must be validated before production release.
+- Google Play subscription renewal, refunds, and server-side purchase-token verification must be validated before accepting production payments. Current client-side purchase handling is not a substitute for server verification.
+- FCM Android receiving and device-token registration are implemented, including stale-token cleanup on account changes. A trusted server-side sender is still required; no FCM service-account credential is embedded in the APK.
+- Hijri calendar dates are calculated estimates and may differ from local moon-sighting announcements. Prayer-time accuracy should be checked against local mosque timetables, especially for high-latitude locations and city timezone changes.
 
 ---
 
