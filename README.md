@@ -18,7 +18,7 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
   - Admin management dashboard for user and subscription management.
   - Admin announcement publishing is available in-app. A free Google Apps Script FCM HTTP v1 relay is included under `apps-script/`; after deploying it, the admin can paste its Web App URL in the announcement screen to enable push delivery. No Firebase Blaze plan is required.
   - Updated Firestore rules restrict users from changing roles, premium entitlements, or subscription expiry fields. Rules still require deployment to the Firebase project.
-- **Premium Subscription Features** (approved plans: 7 days ₹49, 1 month ₹129, 3 months ₹299, 9 months ₹649):
+- **Premium Subscription Features** (reference plans: 7 days ₹49, 1 month ₹129, 3 months ₹299, 9 months ₹649). Actual checkout prices are supplied by Google Play product details; the reference values in Firestore do not change Play Console billing prices. Checkout is gated until server-side purchase verification is configured:
   - 100% Ad-Free interface
   - Multiple Quran reciters and offline audio are planned; currently unavailable while the Quran experience is Coming Soon.
   - Historic Adhan Voice Alerts (Makkah, Madinah, Al-Aqsa, Cairo)
