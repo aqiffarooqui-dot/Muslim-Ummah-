@@ -64,7 +64,8 @@ object DeviceLocationProvider {
                 country = countryName,
                 latitude = lat,
                 longitude = lng,
-                timezoneOffsetHours = offsetHours
+                timezoneOffsetHours = offsetHours,
+                timezoneId = tz.id
             )
 
             Result.success(cityLocation)
