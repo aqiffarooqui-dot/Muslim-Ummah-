@@ -21,13 +21,15 @@ The Apps Script:
 3. In **Project Settings → Script Properties**, add:
    - `FIREBASE_WEB_API_KEY`: the Web API key from Firebase Console → Project settings → General.
    - `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete JSON key for a service account in the `muslim-ummah-d970c` Google Cloud project.
-4. Enable the **Firebase Cloud Messaging API** for the Google Cloud project. Grant the service account only the permissions needed to read/delete Firestore device-token documents and send FCM messages.
+   - `PLAY_PURCHASE_VERIFICATION_ENABLED`: set to `true` only after the service account has been granted access to the app in Google Play Console and the Android Publisher API is enabled. Leave it unset/false until that is complete.
+4. Enable the **Firebase Cloud Messaging API** and **Google Play Android Developer API** for the Google Cloud project. Grant the service account only the permissions needed to read/delete Firestore device-token documents, send FCM messages, and view/verify subscriptions in Google Play Console. Add the service account under Play Console → Setup → API access and grant the required app permissions.
 5. Deploy → **New deployment** → **Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone**
 6. Copy the deployed URL ending in `/exec`.
 7. In Muslim Ummah, sign in with the verified admin account, open **Admin → Announcements**, paste the URL under **Push notification setup**, and save.
 8. Publish a short test announcement. The app reports the number of device notifications accepted by FCM.
+9. Keep `PLAY_PURCHASE_VERIFICATION_ENABLED` false until Play Console API access is confirmed. When it is true, the Android app enables checkout only after the relay health endpoint confirms server verification is ready. Each purchase token is then checked with Google Play Developer API before Firestore Premium access is granted.
 
 ## Important
 
@@ -35,5 +37,6 @@ The Apps Script:
 - The Web App endpoint is publicly reachable by design, but it rejects requests without a valid Firebase ID token for the verified admin email.
 - Android 13+ users must grant notification permission. Users must also be signed in at least once so their device token can be registered.
 - Apps Script quotas and execution time limits apply. This is suitable as a free beta relay for modest volumes, not a guaranteed high-volume production messaging platform.
+- Google Play purchase verification requires a Play Console API-linked service account. Until this is correctly configured and explicitly enabled in Script Properties, checkout remains disabled rather than accepting payment without server verification.
 - This does not require Firebase Blaze. Firebase Authentication, Firestore, and FCM still need to be enabled in the existing project.
 - Firestore rules in the repository must be deployed separately. The Apps Script service account uses Google Cloud IAM for its server-side Firestore access.
