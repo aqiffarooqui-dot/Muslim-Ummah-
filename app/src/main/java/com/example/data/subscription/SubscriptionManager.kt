@@ -269,10 +269,10 @@ object SubscriptionManager : SubscriptionRepository {
     }
 
     override suspend fun cancelSubscription(): Result<Unit> {
-        val current = _entitlementFlow.value
-        if (current.isPremiumActive) {
-            _entitlementFlow.value = current.copy(isCancelled = true)
-        }
-        return Result.success(Unit)
+        // Google Play subscriptions cannot be cancelled by changing local state.
+        // The UI must direct users to Google Play subscription management.
+        return Result.failure(
+            IllegalStateException("Manage or cancel this subscription in your Google Play account settings.")
+        )
     }
 }
