@@ -34,7 +34,7 @@ fun CalendarScreen(
     modifier: Modifier = Modifier
 ) {
     val hijriDate = uiState.currentHijriDate
-    val gregorianFormatted = remember {
+    val gregorianFormatted = remember(hijriDate) {
         SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(Date())
     }
 
