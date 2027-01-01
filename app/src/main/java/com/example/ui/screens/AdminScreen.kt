@@ -527,16 +527,17 @@ fun AdminScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 val capabilities = listOf(
-                    "Ad-Free Sacred Experience" to "Free users see clean banner, Premium is 100% ad-free",
-                    "Muslim Ummah AI Assistant" to "Free: 3 daily queries • Premium: 100 daily verified citations",
-                    "Advanced Quran Tools" to "Memorization, Khatam Planner, Reciter selection, Ayah repeat loops",
-                    "Complete Hadith Study Suite" to "Kutub al-Sittah collection, search by narrator & cross-translations",
-                    "Advanced Adhan & Makkah Audio" to "Holy Sanctuary reciters and high-fidelity audio downloads",
-                    "Cloud Sync & Offline Storage" to "Cross-device sync for bookmarks, reading positions & notes",
-                    "Custom Themes" to "Imperial Gold, Sacred Green, OLED Dark & Paper White"
+                    Triple("Ad-Free Experience", "Premium removes supported in-app advertising placements.", "Available"),
+                    Triple("Muslim Ummah AI Assistant", "Limited, source-aware assistance; unverified references are not presented as verified.", "Available · Limited"),
+                    Triple("Quran Reading & Recitation", "Full verified Quran text, translations, Khatam tools, and reciter audio are being prepared.", "Coming Soon"),
+                    Triple("Hadith Library", "Selected content is available; a complete verified Kutub al-Sittah corpus is not yet included.", "In Progress"),
+                    Triple("Adhan & Makkah Audio", "Additional verified Adhan voices and recitation audio are being prepared.", "Coming Soon"),
+                    Triple("Cloud Sync & Offline Storage", "Supported bookmarks and user data sync; some content remains offline-first.", "Available"),
+                    Triple("Custom Themes", "Premium visual themes and customization options.", "Available")
                 )
 
-                capabilities.forEach { (title, desc) ->
+                capabilities.forEach { (title, desc, status) ->
+                    val available = status == "Available" || status.startsWith("Available")
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -544,11 +545,22 @@ fun AdminScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldPrimary, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    if (available) Icons.Default.CheckCircle else Icons.Default.Schedule,
+                                    contentDescription = status,
+                                    tint = if (available) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                status,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (available) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
