@@ -209,6 +209,26 @@ fun MainAppScreen(
             label = "screen_transition",
             modifier = Modifier.padding(innerPadding)
         ) { screen ->
+            val controlledId = when (screen) {
+                Screen.Quran -> "quran"
+                Screen.Hadith -> "hadith"
+                Screen.Prayer -> "prayer_times"
+                Screen.Qibla -> "qibla"
+                Screen.Ramadan -> "ramadan"
+                Screen.AiAssistant -> "ai"
+                Screen.MyJourney -> "journey"
+                Screen.Tasbih -> "tasbih"
+                Screen.Duas -> "duas"
+                Screen.NamesOfAllah -> "names"
+                Screen.Calendar -> "calendar"
+                Screen.FastingQada -> "qada"
+                Screen.AdminAnnouncements -> "announcements"
+                else -> null
+            }
+            val controlledFeature = appFeatures.firstOrNull { it.id == controlledId }
+            if (controlledFeature != null && controlledFeature.status != FeatureStatus.ENABLED) {
+                FeatureUnavailableScreen(featureName = controlledFeature.title, status = controlledFeature.status)
+            } else {
             when (screen) {
                 Screen.Home -> HomeScreen(
                     uiState = uiState,
@@ -364,6 +384,7 @@ fun MainAppScreen(
                     onSignOut = { viewModel.signOutUser(context) }
                 )
             }
+            }
         }
     }
 
@@ -477,6 +498,22 @@ private fun QuranComingSoonScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
+        }
+    }
+}
+
+
+@Composable
+private fun FeatureUnavailableScreen(featureName: String, status: FeatureStatus) {
+    val comingSoon = status == FeatureStatus.COMING_SOON
+    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(if (comingSoon) Icons.Outlined.Schedule else Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(featureName, style = MaterialTheme.typography.headlineSmall)
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(if (comingSoon) "COMING SOON" else "TEMPORARILY UNAVAILABLE", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
+            }
+            Text(if (comingSoon) "This feature is being prepared. Please check back in a future update." else "This feature has been temporarily disabled by the app administrator.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
