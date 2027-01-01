@@ -103,6 +103,7 @@ dependencies {
   implementation(libs.firebase.ai)
   implementation(libs.firebase.auth)
   implementation(libs.firebase.firestore)
+  implementation("com.google.firebase:firebase-messaging")
 
   // Google Sign-In via Credential Manager:
   implementation(libs.androidx.credentials)
