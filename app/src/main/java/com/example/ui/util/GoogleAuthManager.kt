@@ -95,36 +95,11 @@ object GoogleAuthManager {
         context: Context,
         activity: Activity
     ): Result<AppUser> {
+        // Restore the direct Google button flow used by the earlier working build.
+        // Do not run the generic ID credential picker first: its cancellation was
+        // being surfaced as a user cancellation before the explicit button flow ran.
         val webClientId = getWebClientId(context)
-        val credentialManager = CredentialManager.create(context)
-
-        // Keep the regular Google ID-token flow as the primary path. This was
-        // the previously working flow; the explicit button flow is only fallback.
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(false)
-            .build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
-            .build()
-
-        return try {
-            val result = credentialManager.getCredential(activity, request)
-            handleCredentialResult(result.credential, context)
-        } catch (e: GetCredentialCancellationException) {
-            Log.i(TAG, "Google account picker was cancelled: ${e.message}", e)
-            Result.failure(Exception("Google Sign-In was cancelled. Please tap Sign in with Google and select an account."))
-        } catch (e: NoCredentialException) {
-            Log.i(TAG, "No saved Google credential; opening explicit Google button flow.", e)
-            signInWithGoogleButtonFlow(context, activity, webClientId)
-        } catch (e: GetCredentialException) {
-            Log.w(TAG, "Google ID credential flow failed; trying explicit button flow: ${e.message}", e)
-            signInWithGoogleButtonFlow(context, activity, webClientId)
-        } catch (e: Exception) {
-            Log.e(TAG, "Google Sign-In failed: ${e.message}", e)
-            Result.failure(getFriendlyAuthErrorMessage(e))
-        }
+        return signInWithGoogleButtonFlow(context, activity, webClientId)
     }
 
     /**
