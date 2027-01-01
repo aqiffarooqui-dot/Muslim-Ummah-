@@ -194,7 +194,6 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
     private var timerJob: Job? = null
     private var lastAlarmScheduleFingerprint: String? = null
     private var lastObservedPrayerTrackerDateKey: String? = null
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     init {
         val savedCompassOffset = compassPrefs.getFloat("compass_offset_degrees", 0f).coerceIn(-180f, 180f)
