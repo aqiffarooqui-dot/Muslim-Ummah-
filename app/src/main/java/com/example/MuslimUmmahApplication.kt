@@ -6,6 +6,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import com.example.data.notification.FcmTokenRegistrar
+import com.example.data.notification.FcmNotificationChannel
 
 class MuslimUmmahApplication : Application() {
     override fun onCreate() {
