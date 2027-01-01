@@ -671,9 +671,9 @@ fun SettingsScreen(
                 Column {
                     Text(
                         text = "Muslim Ummah is built with deep reverence for user privacy:\n\n" +
-                                "• Offline-First: Prayer times, Holy Quran, Hadiths, and Tasbih counters work without internet access.\n" +
+                                "• Offline-First: Prayer times, selected Hadith and Dua content, and Tasbih counters work without internet access.\n" +
                                 "• Zero Unnecessary Data: Location coordinates are processed locally on-device via Android GPS services for astronomical prayer and Qibla calculation.\n" +
-                                "• Authenticity: All Quran texts and canonical Hadiths are preserved with rigorous verification.\n" +
+                                "• Authenticity: Quran remains Coming Soon while its full text and translations undergo verification; references are shown only when checked.\n" +
                                 "• Cloud Sync: Secure cloud synchronization for bookmarks and reading positions is encrypted.",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 20.sp
@@ -739,7 +739,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Muslim Ummah (أمة المسلمين) is built as a pure, reverent, and distractions-free digital Islamic sanctuary. Designed with modern Android architecture and native Jetpack Compose to accompany every believer in their daily prayers, Quranic study, Hadith contemplation, and personal remembrance of Allah (SWT).",
+                            text = "Muslim Ummah (أمة المسلمين) is built as a pure, reverent, and distractions-free digital Islamic companion. Designed with modern Android architecture and native Jetpack Compose to support daily prayers, remembrance, and learning.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -753,7 +753,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "• Complete Holy Quran: All 114 Surahs, 30 Juz/Paras, verified Uthmani script with translations (English, Urdu, Hindi, Hinglish), audio reciter streaming, Mushaf page view, and continue-reading memory.\n" +
+                            text = "• Quran: Coming Soon — full Uthmani text, translations, Mushaf page view, and audio are being verified before release.\n" +
                                    "• Canonical Hadith Library: Complete Kutub al-Sittah collections (Sahih al-Bukhari, Sahih Muslim, Sunan an-Nasa'i, Sunan Abi Dawud, Jami` at-Tirmidhi, Sunan Ibn Majah) with chapter navigation, multilingual translations, and full-text search.\n" +
                                    "• Astronomical Prayer Times: High-precision astronomical calculations with location-aware countdowns, next prayer tracking, and adhan reminders.\n" +
                                    "• Precision Qibla Compass: Device sensor magnetics and accelerometer calibrated to the Holy Kaaba in Makkah.\n" +
@@ -761,7 +761,7 @@ fun SettingsScreen(
                                    "• 99 Names of Allah (Asma-ul-Husna): Arabic text, meanings, and spiritual benefits.\n" +
                                    "• Digital Tasbih: Tactile haptic-enabled counter with target intervals and local persistence.\n" +
                                    "• Worship & Progress Tracking (My Journey): Daily Salah tracker, Fasting/Sawm log, Ramadan tracker, and Qada calculator.\n" +
-                                   "• Source-Grounded Islamic AI: AI assistant with strict Quranic and Hadith citations.",
+                                   "• Source-Aware Islamic AI: limited guidance; references are shown only when verified.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -789,10 +789,10 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "• Quran text & translations: Tanzil Project & King Fahd Quran Printing Complex (KFQPC).\n" +
+                            text = "• Planned Quran text & translation sources: Tanzil Project & King Fahd Quran Printing Complex (KFQPC).\n" +
                                    "• Hadith texts: Shamela & Sunnah.com corpus archives.\n" +
                                    "• Prayer calculation algorithms: PrayTimes.org astronomical formulas.\n" +
-                                   "• Audio recitations: EveryAyah.com & Quran Central open repositories.",
+                                   "• Planned audio recitation sources: EveryAyah.com & Quran Central open repositories.",
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
