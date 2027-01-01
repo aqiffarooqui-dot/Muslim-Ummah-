@@ -43,12 +43,8 @@ fun MyJourneyScreen(
         uiState.prayerTracker.ishaDone
     ).count { it }
 
-    val quranBookmarksCount = bookmarks.count { it.type.startsWith("QURAN") }
     val hadithBookmarksCount = bookmarks.count { it.type == "HADITH" }
     val duaBookmarksCount = bookmarks.count { it.type == "DUA" }
-
-    val khatamCompletedPages = khatamProgress?.completedPages ?: 0
-    val khatamPercentage = if (khatamCompletedPages > 0) ((khatamCompletedPages.toFloat() / 604f) * 100).toInt() else 0
 
     LazyColumn(
         modifier = modifier
