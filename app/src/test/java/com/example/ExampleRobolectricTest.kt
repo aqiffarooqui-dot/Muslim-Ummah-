@@ -237,6 +237,32 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `prayer instants stay timezone correct for selected city`() {
+        val date = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+        }
+        val india = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 21.4225,
+            longitude = 39.8262,
+            timezoneOffsetHours = 5.5,
+            method = CalculationMethod.UMM_AL_QURA
+        )
+        val makkah = PrayerCalculator.calculateTimes(
+            calendar = date,
+            latitude = 21.4225,
+            longitude = 39.8262,
+            timezoneOffsetHours = 3.0,
+            method = CalculationMethod.UMM_AL_QURA
+        )
+
+        // Same physical prayer instant, displayed in each selected city's local time.
+        assertEquals(india.fajr.timeMillis, makkah.fajr.timeMillis)
+        assertNotEquals(india.fajr.timeString, makkah.fajr.timeString)
+    }
+
+    @Test
     fun `qibla calculation gives correct bearing for London`() {
         val bearing = QiblaCalculator.calculateQiblaDirection(51.5074, -0.1278)
         assertTrue(bearing in 115.0..122.0)
