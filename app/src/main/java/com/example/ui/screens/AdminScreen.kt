@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AppUser
+import com.example.data.feature.AppFeature
+import com.example.data.feature.FeatureStatus
 import com.example.data.subscription.SubscriptionPlanConfig
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.GoldSecondary
@@ -48,6 +50,8 @@ fun AdminScreen(
     onPublishPricing: (List<SubscriptionPlanConfig>) -> Unit = {},
     onCalculateSuggestions: (basePlanId: String, basePrice: Int) -> Map<String, Int> = { id, p -> com.example.data.subscription.SubscriptionPricingManager.calculateSuggestedPrices(id, p) },
     onManageAnnouncements: () -> Unit = {},
+    appFeatures: List<AppFeature> = emptyList(),
+    onFeatureStatusChange: (String, FeatureStatus) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showAddUserDialog by remember { mutableStateOf(false) }
@@ -526,51 +530,34 @@ fun AdminScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val capabilities = listOf(
-                    Triple("Advertising", "No ad placements are currently shown to free or Premium users.", "Available to All"),
-                    Triple("Muslim Ummah AI Assistant", "Limited, source-aware assistance; unverified references are not presented as verified.", "Available · Limited"),
-                    Triple("Quran Reading & Recitation", "Full verified Quran text, translations, Khatam tools, and reciter audio are being prepared.", "Coming Soon"),
-                    Triple("Hadith Library", "Selected content is available; a complete verified Kutub al-Sittah corpus is not yet included.", "In Progress"),
-                    Triple("Adhan & Makkah Audio", "Additional verified Adhan voices and recitation audio are being prepared.", "Coming Soon"),
-                    Triple("Cloud Sync & Offline Storage", "Supported bookmarks and user data sync; some content remains offline-first.", "Available"),
-                    Triple("Custom Themes", "Premium visual themes and customization options.", "Available")
-                )
-
-                capabilities.forEach { (title, desc, status) ->
-                    val available = status == "Available" || status.startsWith("Available")
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    if (available) Icons.Default.CheckCircle else Icons.Default.Schedule,
-                                    contentDescription = status,
-                                    tint = if (available) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Control availability across the app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+                appFeatures.forEach { feature ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = CardDefaults.outlinedCardBorder()) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(feature.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(feature.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(9.dp))
+                            Text("Current: ${feature.status.name.replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = if (feature.status == FeatureStatus.ENABLED) EmeraldPrimary else MaterialTheme.colorScheme.tertiary)
+                            Spacer(modifier = Modifier.height(7.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(FeatureStatus.ENABLED, FeatureStatus.DISABLED, FeatureStatus.COMING_SOON).forEach { status ->
+                                    val label = when (status) { FeatureStatus.ENABLED -> "Enable"; FeatureStatus.DISABLED -> "Disable"; FeatureStatus.COMING_SOON -> "Coming Soon" }
+                                    if (feature.status == status) {
+                                        FilledTonalButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp), modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                                    } else {
+                                        OutlinedButton(onClick = { onFeatureStatusChange(feature.id, status) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp), modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                                    }
+                                }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                status,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (available) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
     }
 
-    // ==========================================
     // DIALOG: USER PREMIUM MANAGEMENT
     // ==========================================
     if (selectedUserForEdit != null) {
