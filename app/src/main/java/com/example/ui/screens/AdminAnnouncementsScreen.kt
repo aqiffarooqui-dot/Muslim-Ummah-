@@ -175,7 +175,6 @@ fun AdminAnnouncementsScreen(
                                     createdAtMillis = System.currentTimeMillis()
                                 )
                                 val result = AnnouncementManager.saveOrPublishAnnouncement(announcement, adminEmail)
-                                busy = false
                                 if (result.isSuccess) {
                                     title = ""
                                     message = ""
@@ -195,6 +194,7 @@ fun AdminAnnouncementsScreen(
                                 } else {
                                     status = "Could not publish: ${result.exceptionOrNull()?.localizedMessage ?: "permission or network error"}"
                                 }
+                                busy = false
                             }
                         },
                         enabled = !busy && title.isNotBlank() && message.isNotBlank(),
