@@ -149,26 +149,29 @@ object PrayerCalculator {
             fixHour(solarNoon + ishaHourAngle / 15.0)
         }
 
-        val baseCal = calendar.clone() as Calendar
-        baseCal.set(Calendar.HOUR_OF_DAY, 0)
-        baseCal.set(Calendar.MINUTE, 0)
-        baseCal.set(Calendar.SECOND, 0)
-        baseCal.set(Calendar.MILLISECOND, 0)
-        val midnightMillis = baseCal.timeInMillis
+        // Prayer fractions are expressed in the selected city's local clock. Convert
+        // that city's midnight to UTC before building absolute instants; anchoring to
+        // the phone's midnight shifts alarms whenever the selected city has another
+        // timezone (for example, India vs. Makkah).
+        val utcMidnightMillis = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, month - 1, day, 0, 0, 0)
+        }.timeInMillis
+        val cityOffsetMillis = (timezoneOffsetHours * 60.0 * 60.0 * 1000.0).roundToLong()
+        val cityMidnightUtcMillis = utcMidnightMillis - cityOffsetMillis
 
         fun toPrayerTime(name: String, arabic: String, hourFraction: Double): PrayerTime {
             val totalSeconds = (hourFraction * 3600).roundToInt()
             val hours = (totalSeconds / 3600) % 24
             val minutes = (totalSeconds % 3600) / 60
-            val millis = midnightMillis + (hours * 3600L + minutes * 60L) * 1000L
-
-            val calTime = Calendar.getInstance().apply { timeInMillis = millis }
+            val millis = cityMidnightUtcMillis + (hours * 3600L + minutes * 60L) * 1000L
+            val hour12 = if (hours % 12 == 0) 12 else hours % 12
             val formatted = String.format(
                 Locale.US,
                 "%02d:%02d %s",
-                if (calTime.get(Calendar.HOUR) == 0) 12 else calTime.get(Calendar.HOUR),
-                calTime.get(Calendar.MINUTE),
-                if (calTime.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+                hour12,
+                minutes,
+                if (hours < 12) "AM" else "PM"
             )
             return PrayerTime(name, arabic, millis, formatted)
         }
