@@ -959,7 +959,7 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
                 com.example.ui.util.PrayerNotificationManager.scheduleDailyReminders(app, quranEnabled, hadithEnabled, duaEnabled)
                 com.example.ui.util.PrayerNotificationManager.scheduleTahajjudReminder(
                     app, times.fajr.timeMillis, tahajjudEnabled,
-                    city.latitude, city.longitude, city.timezoneOffsetHours
+                    city.latitude, city.longitude, city.timezoneOffsetHours, cityTimeZone.id
                 )
                 lastAlarmScheduleFingerprint = fingerprint
             }
