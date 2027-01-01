@@ -80,12 +80,12 @@ object FirebaseSyncManager {
                     planType = if (isVerifiedOwnerAdmin) "Admin Access" else "Free"
                 )
             }
-            val storedRole = snapshot.getString("role")?.uppercase()?.takeIf { it == "ADMIN" } ?: "USER"
-            val role = if (isVerifiedOwnerAdmin) "ADMIN" else storedRole
+            // Never trust a stored ADMIN role for anyone except the verified owner.
+            val role = if (isVerifiedOwnerAdmin) "ADMIN" else "USER"
             val rawIsPremium = snapshot.getBoolean("isPremium") == true
             val expiresAt = snapshot.getLong("expiresAt")
             val isExpired = expiresAt != null && expiresAt > 0 && expiresAt < System.currentTimeMillis()
-            val isPremium = (role == "ADMIN" || rawIsPremium) && !isExpired
+            val isPremium = (isVerifiedOwnerAdmin || rawIsPremium) && !isExpired
             val planType = if (isPremium) {
                 snapshot.getString("planType")?.takeIf { !it.contains("Lifetime", ignoreCase = true) }
                     ?: if (role == "ADMIN") "1 Year" else "1 Month"
