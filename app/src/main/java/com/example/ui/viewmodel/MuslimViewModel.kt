@@ -624,7 +624,11 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val plan = com.example.data.subscription.SubscriptionPricingManager.plansState.value.find { it.id == planId }
-        val googlePlayId = plan?.googlePlayProductId ?: "muslim_ummah_sub_1m"
+        val googlePlayId = plan?.googlePlayProductId
+        if (googlePlayId.isNullOrBlank()) {
+            showStatus("This subscription product is not configured in Google Play yet.")
+            return
+        }
 
         com.example.data.subscription.PlayBillingManager.launchPurchaseFlow(activity, googlePlayId) { success, errorMsg ->
             if (!success && errorMsg != null) {
