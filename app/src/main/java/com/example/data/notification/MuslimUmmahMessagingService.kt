@@ -142,7 +142,7 @@ object FcmTokenRegistrar {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val storedUid = prefs.getString(KEY_UID, null)
         val storedToken = prefs.getString(KEY_TOKEN, null)
-        val token = currentToken?.takeIf { it.isNotBlank() } ?: storedToken
+        val token = storedToken?.takeIf { it.isNotBlank() } ?: currentToken?.takeIf { it.isNotBlank() }
         if (storedUid != uid || token.isNullOrBlank()) return
 
         FirebaseFirestore.getInstance()
