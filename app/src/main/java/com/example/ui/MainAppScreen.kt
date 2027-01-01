@@ -130,7 +130,7 @@ fun MainAppScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            val primaryScreens = listOf(Screen.Home, Screen.Quran, Screen.Hadith, Screen.Prayer, Screen.More)
+            val primaryScreens = listOf(Screen.Home, Screen.Hadith, Screen.Prayer, Screen.More)
             NavigationBar(
                 modifier = Modifier
                     .testTag("bottom_nav_bar")
@@ -203,34 +203,7 @@ fun MainAppScreen(
                     onOpenPaywall = { viewModel.showPaywall("Muslim Ummah Premium") },
                     onOpenAuth = { showAuthDialog = true }
                 )
-                Screen.Quran -> QuranScreen(
-                    uiState = uiState,
-                    audioState = audioState,
-                    onSearchChange = { viewModel.setQuranSearch(it) },
-                    onPlaySurah = { viewModel.playSurahAudio(it) },
-                    onPauseAudio = { viewModel.audioPlayer.pause() },
-                    onResumeAudio = { viewModel.audioPlayer.resume() },
-                    onPlayNextSurah = { viewModel.playNextSurah() },
-                    onPlayPreviousSurah = { viewModel.playPreviousSurah() },
-                    onSeekAudio = { viewModel.seekAudio(it) },
-                    onSetAudioRepeat = { viewModel.setAudioRepeat(it) },
-                    onStopAudio = { viewModel.audioPlayer.stop() },
-                    onSelectReciter = { viewModel.setReciter(it) },
-                    onToggleBookmark = { type, ref, sec, title, sub ->
-                        viewModel.toggleBookmark(type, ref, sec, title, sub)
-                    },
-                    isBookmarked = { type, ref, sec ->
-                        viewModel.isItemBookmarked(type, ref, sec)
-                    },
-                    onSaveReadingPosition = { surahNum, ayahNum, surahName ->
-                        viewModel.saveQuranReadingPosition(surahNum, ayahNum, surahName)
-                    },
-                    onAddNote = { surahNum, ayahNum, surahName, text ->
-                        viewModel.addQuranNote(surahNum, ayahNum, surahName, text)
-                    },
-                    onShowPaywall = { viewModel.showPaywall(it) }
-                )
-                Screen.Hadith -> HadithScreen(
+                Screen.Quran -> QuranComingSoonScreen()\n                Screen.Hadith -> HadithScreen(
                     uiState = uiState,
                     onToggleBookmark = { type, ref, sec, title, sub ->
                         viewModel.toggleBookmark(type, ref, sec, title, sub)
@@ -421,5 +394,53 @@ fun MainAppScreen(
                 viewModel.triggerManualCloudSync()
             }
         )
+    }
+}
+
+
+@Composable
+private fun QuranComingSoonScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MenuBook,
+                    contentDescription = "Quran feature",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(22.dp).size(42.dp)
+                )
+            }
+            Text(
+                text = "Quran",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = "COMING SOON",
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Text(
+                text = "The Quran experience is being carefully reviewed. It will return after the complete text and translations are verified.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
     }
 }
