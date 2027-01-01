@@ -175,7 +175,7 @@ fun RamadanScreen(
         }
         item {
             RamadanFeatureCard(
-                icon = Icons.Default.Mosque,
+                icon = Icons.Default.Bedtime,
                 title = "Taraweeh & Night Worship",
                 subtitle = "Prayer planning and a simple last-ten-nights checklist."
             )
