@@ -232,13 +232,25 @@ object PrayerNotificationManager {
         createNotificationChannels(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
-        val prayersToSchedule = listOf(
-            prayerTimes.fajr,
-            prayerTimes.dhuhr,
-            prayerTimes.asr,
-            prayerTimes.maghrib,
-            prayerTimes.isha
-        )
+        val prayersToSchedule = buildList {
+            addAll(
+                listOf(
+                    prayerTimes.fajr,
+                    prayerTimes.dhuhr,
+                    prayerTimes.asr,
+                    prayerTimes.maghrib,
+                    prayerTimes.isha
+                )
+            )
+            // After Isha, today's five Salah times are all in the past. Keep
+            // tomorrow's Fajr alarm armed so it still fires if the app/device
+            // does not run its midnight reschedule callback.
+            if (prayerTimes.nextPrayer.name == "Fajr" &&
+                prayerTimes.nextPrayer.timeMillis > prayerTimes.isha.timeMillis
+            ) {
+                add(prayerTimes.nextPrayer)
+            }
+        }.distinctBy { it.name to it.timeMillis }
 
         val now = System.currentTimeMillis()
 
