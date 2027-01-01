@@ -37,7 +37,7 @@ fun CalendarScreen(
     val hijriDate = uiState.currentHijriDate
     val cityTimeZone = remember(uiState.selectedCity) {
         val city = uiState.selectedCity
-        city.timezoneId?.takeIf { it.isNotBlank() }?.let(TimeZone::getTimeZone)
+        city.timezoneId?.takeIf { it.isNotBlank() }?.let { TimeZone.getTimeZone(it) }
             ?: run {
                 val offsetMinutes = (city.timezoneOffsetHours * 60.0).toInt()
                 val sign = if (offsetMinutes >= 0) "+" else "-"
