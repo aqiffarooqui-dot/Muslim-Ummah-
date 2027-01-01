@@ -16,7 +16,7 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 - **Google Sign-In & Admin Console**:
   - The verified owner account `aqiffarooqui@gmail.com` is authorized as ADMIN; Firestore role profiles are also supported.
   - Admin management dashboard for user and subscription management.
-  - Admin announcement publishing is available in-app; remote push delivery is not active until a secure server-side FCM sender is configured and deployed.
+  - Admin announcement publishing is available in-app. A free Google Apps Script FCM HTTP v1 relay is included under `apps-script/`; after deploying it, the admin can paste its Web App URL in the announcement screen to enable push delivery. No Firebase Blaze plan is required.
   - Updated Firestore rules restrict users from changing roles, premium entitlements, or subscription expiry fields. Rules still require deployment to the Firebase project.
 - **Premium Subscription Features** (approved plans: 7 days ₹49, 1 month ₹129, 3 months ₹299, 9 months ₹649):
   - 100% Ad-Free interface
