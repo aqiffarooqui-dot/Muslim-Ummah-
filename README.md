@@ -21,9 +21,10 @@ Islamic companion application built with **Jetpack Compose**, **Kotlin**, **Room
 - **Premium Subscription Features** (reference plans: 7 days ₹49, 1 month ₹129, 3 months ₹299, 9 months ₹649). Actual checkout prices are supplied by Google Play product details; the reference values in Firestore do not change Play Console billing prices. Checkout is gated until server-side purchase verification is configured:
   - No ads are currently shown to free or Premium users; ad-supported placements are not yet implemented.
   - Multiple Quran reciters and offline audio are planned; currently unavailable while the Quran experience is Coming Soon.
-  - Historic Adhan Voice Alerts (Makkah, Madinah, Al-Aqsa, Cairo)
-  - Ramadan & Qada Prayer Tracker (Suhoor, Iftar, missed prayer tallies)
-  - Audio Ruqyah and customized dhikr routines
+  - Additional Adhan voice recordings (Coming Soon; standard prayer notifications are available)
+  - Ramadan & Qada Prayer Tracker (fasting logs and missed prayer tallies)
+  - Custom Dhikr routines and Tasbih history
+  - Expanded Ruqyah audio and Dua commentary (Coming Soon)
 
 ---
 
