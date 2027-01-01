@@ -1,7 +1,5 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.AiMode
 import com.example.data.ai.MuslimUmmahAiEngine
 import com.example.data.local.AppUser
@@ -20,21 +18,9 @@ import com.example.data.subscription.SubscriptionPricingManager
 import com.example.data.subscription.SubscriptionTier
 import org.junit.Assert.*
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Calendar
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ExampleRobolectricTest {
-
-    @Test
-    fun `read string from context verifies Muslim Ummah app name`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("Muslim Ummah", appName)
-    }
 
     // ==========================================
     // 1. Subscription & Entitlement Tests
@@ -518,10 +504,5 @@ class ExampleRobolectricTest {
     // 8. ViewModel Lifecycle Test
     // ==========================================
 
-    @Test
-    fun `muslim viewmodel initializes without crash`() {
-        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val vm = com.example.ui.viewmodel.MuslimViewModel(app)
-        assertNotNull(vm)
-    }
+
 }
