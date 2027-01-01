@@ -59,7 +59,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
-            intent.action == Intent.ACTION_TIME_CHANGED
+            intent.action == Intent.ACTION_TIME_CHANGED ||
+            intent.action == Intent.ACTION_DATE_CHANGED
         ) {
             Log.i("BootReceiver", "Device rebooted or timezone changed. Rescheduling prayer alarms.")
             val prefs = context.getSharedPreferences("muslim_ummah_prayer", Context.MODE_PRIVATE)
@@ -70,11 +71,19 @@ class BootReceiver : BroadcastReceiver() {
             val latitude = prefs.getFloat("city_latitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).latitude.toFloat()).toDouble()
             val longitude = prefs.getFloat("city_longitude", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).longitude.toFloat()).toDouble()
             val timezoneOffset = prefs.getFloat("city_timezone_offset", (savedCity ?: PrayerCalculator.POPULAR_CITIES.first()).timezoneOffsetHours.toFloat()).toDouble()
+            val method = runCatching {
+                CalculationMethod.valueOf(prefs.getString("calculation_method", CalculationMethod.KARACHI.name) ?: CalculationMethod.KARACHI.name)
+            }.getOrDefault(CalculationMethod.KARACHI)
+            val juristic = runCatching {
+                JuristicMethod.valueOf(prefs.getString("juristic_method", JuristicMethod.HANAFI.name) ?: JuristicMethod.HANAFI.name)
+            }.getOrDefault(JuristicMethod.HANAFI)
             val times = PrayerCalculator.calculateTimes(
                 calendar = Calendar.getInstance(),
                 latitude = latitude,
                 longitude = longitude,
-                timezoneOffsetHours = timezoneOffset
+                timezoneOffsetHours = timezoneOffset,
+                method = method,
+                juristic = juristic
             )
             PrayerNotificationManager.schedulePrayerNotifications(
                 context,
