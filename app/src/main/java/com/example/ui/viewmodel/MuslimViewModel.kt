@@ -145,8 +145,8 @@ class MuslimViewModel(application: Application) : AndroidViewModel(application) 
             ),
             PremiumFeatureItem(
                 id = "qibla_ar",
-                title = "3D Compass & Precision Calibration",
-                description = "Calibrated sensor accuracy, local magnetic declination tuning, and angle to Kaaba.",
+                title = "Precision Qibla Compass & Calibration",
+                description = "True-north correction using local geomagnetic declination, manual calibration offset, and bearing to the Kaaba.",
                 iconName = "Explore"
             ),
             PremiumFeatureItem(
